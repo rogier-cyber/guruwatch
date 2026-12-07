@@ -47,7 +47,7 @@ app.use(auth.loadUser);
 // 60 seconden op de CDN bewaren. Ingelogd, formulieren, persoonlijke paden en ?u=1 nooit.
 // Browsers slaan de HTML niet op (max-age=0), zodat terugknop en verversen altijd vers zijn.
 const EDGE_TTL = Number(process.env.EDGE_TTL || 60);
-const NO_EDGE = /^\/(login|logout|uit|health|mijn|volglijst|volg|status|community\/(nieuw|voorspelling|profiel|intrekken))(\/|$)/;
+const NO_EDGE = /^\/(finnhub|login|logout|uit|health|mijn|volglijst|volg|status|community\/(nieuw|voorspelling|profiel|intrekken))(\/|$)/;
 app.use((req, res, next) => {
   const cacheable = (req.method === 'GET' || req.method === 'HEAD') && !req.user && req.query.u === undefined && !NO_EDGE.test(req.path) && EDGE_TTL > 0;
   res.set('Cache-Control', cacheable ? `public, max-age=0, s-maxage=${EDGE_TTL}, stale-while-revalidate=60` : 'private, no-store');

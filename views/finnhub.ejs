@@ -1,0 +1,153 @@
+<%- include('partials/head') %>
+<%
+  const nf = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 2 });
+  const nfc = new Intl.NumberFormat('nl-NL', { notation: 'compact', maximumFractionDigits: 2 });
+  const isTimeKey = (k) => /^(t|time|datetime|timestamp|datum|date|tijd)$/i.test(String(k || ''));
+  const cellTxt = (k, v) => {
+    if (v == null || v === '') return { t: '–', cls: 'muted' };
+    if (typeof v === 'boolean') return { t: v ? 'ja' : 'nee' };
+    if (typeof v === 'number') {
+      if (isTimeKey(k) && v > 3e8 && v < 4.2e9) return { t: new Date(v * 1000).toISOString().slice(0, 10) };
+      if (isTimeKey(k) && v > 3e11 && v < 4.2e12) return { t: new Date(v).toISOString().slice(0, 10) };
+      if (/year|jaar|quarter|kwartaal|punten/i.test(String(k))) return { t: String(v), cls: 'r' };
+      return { t: Math.abs(v) >= 1e6 ? nfc.format(v) : nf.format(v), cls: 'r' + (v < 0 ? ' neg' : '') };
+    }
+    const s = String(v);
+    if (/^https?:\/\//.test(s)) return { url: s };
+    return { t: s.length > 90 ? s.slice(0, 88) + '…' : s, title: s.length > 90 ? s : '' };
+  };
+  const stateTag = { ok: ['pos', 'data'], leeg: ['', 'leeg'], fout: ['neg', 'fout'], 'geen toegang': ['neg', 'geen toegang'] };
+  const fmtSpan = (r) => r.span && r.span.min ? (r.span.min.slice(0, 4) === r.span.max.slice(0, 4) ? r.span.min : r.span.min + ' t/m ' + r.span.max) : '';
+  const kb = (b) => b >= 1024 ? nf.format(b / 1024) + ' kB' : b + ' B';
+%>
+<style>
+  .fh-tickers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .fh-tickers a { padding: 6px 13px; border-radius: 999px; background: rgba(255,255,255,.12); color: #fff; font-weight: 650; text-decoration: none; font-size: 13.5px; }
+  .fh-tickers a.on { background: #fff; color: var(--navy, #14213d); }
+  .fh-group { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 800; margin: 34px 0 12px; }
+  .fh-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 12.5px; color: var(--muted); }
+  .fh-meta code { font-size: 12px; background: var(--line-2); padding: 1px 6px; border-radius: 6px; }
+  .fh-kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 18px; margin: 0; }
+  .fh-kv div { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line-2); padding: 5px 0; font-size: 13.5px; min-width: 0; }
+  .fh-kv dt { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fh-kv dd { margin: 0; font-weight: 650; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .fh-kv.scroll { max-height: 340px; overflow-y: auto; padding-right: 6px; }
+  .fh-sub { font-size: 15px; font-weight: 750; margin: 20px 0 8px; }
+  .fh-raw summary { cursor: pointer; font-weight: 650; color: var(--accent); margin-top: 16px; font-size: 13.5px; }
+  .fh-raw pre { max-height: 420px; overflow: auto; background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 12px; font-size: 12px; line-height: 1.45; margin-top: 8px; }
+  .fh-msg { border-radius: 12px; padding: 14px 16px; font-size: 14px; }
+  .fh-msg.leeg { background: var(--line-2); color: var(--muted); }
+  .fh-msg.fout { background: var(--neg-soft); color: var(--neg); }
+  .fh-spark { width: 100%; height: 120px; display: block; margin-top: 6px; }
+  .fh-sum td:first-child { font-weight: 650; }
+  .fh-sum a { color: inherit; }
+  .fh-logo { width: 44px; height: 44px; border-radius: 10px; object-fit: contain; background: #fff; border: 1px solid var(--line); }
+</style>
+
+<section class="hero hero-sm">
+  <div class="hero-in">
+    <div>
+      <h1>Finnhub-proef <b><%= symbol %></b></h1>
+      <p>Alles wat het proefabonnement van Finnhub teruggeeft, per dataset. Bedoeld om te vergelijken met FMP. Tijdelijke pagina, niet gelinkt en niet in Google.</p>
+      <div class="fh-tickers"><% symbols.forEach(function (s) { %><a href="/finnhub?symbol=<%= encodeURIComponent(s) %>" class="<%= s === symbol ? 'on' : '' %>"><%= s %></a><% }) %></div>
+    </div>
+  </div>
+</section>
+
+<% if (!data) { %>
+<section class="card tint-amber">
+  <div class="card-h"><h2>Sleutel ontbreekt</h2></div>
+  <p>De omgevingsvariabele <code>FINNHUB_API_KEY</code> staat nog niet in Render. Voeg hem toe onder Environment van de webservice; na de herstart vult deze pagina zich vanzelf.</p>
+</section>
+<% } else {
+  const R = data.results;
+  const ok = R.filter(function (r) { return r.state === 'ok'; });
+  const oldest = ok.filter(function (r) { return r.span && r.span.min; }).sort(function (a, b) { return a.span.min < b.span.min ? -1 : 1; })[0];
+  const furthest = ok.filter(function (r) { return r.forward; }).sort(function (a, b) { return a.forward > b.forward ? -1 : 1; })[0];
+  const groups = [...new Set(R.map(function (r) { return r.group; }))];
+%>
+<div class="stats">
+  <div class="stat"><span>Endpoints met data</span><strong class="pos"><%= ok.length %> / <%= R.length %></strong></div>
+  <div class="stat"><span>Leeg</span><strong><%= R.filter(function (r) { return r.state === 'leeg'; }).length %></strong></div>
+  <div class="stat"><span>Fout of geen toegang</span><strong class="neg"><%= R.filter(function (r) { return r.state === 'fout' || r.state === 'geen toegang'; }).length %></strong></div>
+  <div class="stat"><span>Langste historie</span><strong><%= oldest ? oldest.span.min.slice(0, 4) : '–' %></strong><em class="muted"><%= oldest ? oldest.title : '' %></em></div>
+  <div class="stat"><span>Verst vooruit</span><strong><%= furthest ? furthest.forward.slice(0, 4) : '–' %></strong><em class="muted"><%= furthest ? furthest.title : '' %></em></div>
+</div>
+
+<section class="card tint-blue">
+  <div class="card-h"><h2>Samenvatting</h2><span class="small muted">Opgehaald <%= fmt.dateTime(data.fetchedAt) %> · 15 min bewaard · <a href="/finnhub?symbol=<%= encodeURIComponent(symbol) %>&vers=1">opnieuw ophalen</a></span></div>
+  <div class="tbl-wrap"><table class="tbl fh-sum"><thead><tr><th>Dataset</th><th>Uit aanbod</th><th>Status</th><th class="r">Regels</th><th>Historie</th><th class="r">Jaren terug</th><th>Vooruit tot</th><th class="r">Tijd</th></tr></thead><tbody>
+  <% R.forEach(function (r) { const tg = stateTag[r.state]; %>
+    <tr><td><a href="#fh-<%= r.id %>"><%= r.title %></a></td><td class="small muted"><%= r.dataset %></td>
+    <td><span class="tag <%= tg[0] %>" title="<%= r.error || '' %>"><%= tg[1] %></span></td>
+    <td class="r"><%= r.state === 'ok' ? nf.format(r.rows) : '' %></td>
+    <td class="small"><%= fmtSpan(r) %></td>
+    <td class="r"><%= r.yearsBack != null ? nf.format(Math.round(r.yearsBack * 10) / 10) : '' %></td>
+    <td class="small"><%= r.forward || '' %></td>
+    <td class="r small muted"><%= r.ms %> ms</td></tr>
+  <% }) %>
+  </tbody></table></div>
+  <p class="small muted">Historie is de oudste en nieuwste datum die in het antwoord voorkomt. Status "geen toegang" betekent dat Finnhub het endpoint voor dit account blokkeert.</p>
+</section>
+
+<% groups.forEach(function (g) { %>
+<h2 class="fh-group"><%= g %></h2>
+<% R.filter(function (r) { return r.group === g; }).forEach(function (r) { const v = r.view; %>
+<section class="card" id="fh-<%= r.id %>">
+  <div class="card-h"><h2><%= r.title %></h2><span class="tag <%= stateTag[r.state][0] %>"><%= stateTag[r.state][1] %></span></div>
+  <div class="fh-meta">
+    <% if (r.path) { %><code>/<%= r.path %></code><% } else { %><code>wss://ws.finnhub.io</code><% } %>
+    <% if (r.params) { %><span><%= Object.entries(r.params).map(function (e) { return e[0] + '=' + e[1]; }).join(' · ') %></span><% } %>
+    <span>HTTP <%= r.status || '–' %> · <%= r.ms %> ms · <%= kb(r.bytes || 0) %></span>
+    <% if (r.state === 'ok') { %><span><%= nf.format(r.rows) %> regels<%= fmtSpan(r) ? ' · ' + fmtSpan(r) : '' %></span><% } %>
+  </div>
+
+  <% if (r.state === 'fout' || r.state === 'geen toegang') { %>
+    <p class="fh-msg fout" style="margin-top:14px"><strong><%= r.state === 'geen toegang' ? 'Geen toegang' : 'Fout' %>:</strong> <%= r.error %></p>
+  <% } else if (r.state === 'leeg') { %>
+    <p class="fh-msg leeg" style="margin-top:14px">Finnhub gaf een leeg antwoord voor <%= symbol %>.<%= r.id === 'ws' ? ' Buiten Amerikaanse handelsuren of bij niet-VS tickers komen er geen trades binnen.' : '' %></p>
+  <% } else if (v) { %>
+    <% if (r.id === 'profile2' && r.view.kv.find(function (x) { return x[0] === 'logo' && x[1]; })) { %>
+      <p style="margin:14px 0 0"><img class="fh-logo" src="<%= r.view.kv.find(function (x) { return x[0] === 'logo'; })[1] %>" alt="" loading="lazy"></p>
+    <% } %>
+    <% if (v.tiles.length) { %>
+      <div class="stats" style="margin-top:14px"><% v.tiles.forEach(function (t) { const c = cellTxt(t[0] === 'Tijd' ? 't' : '', t[1]); %><div class="stat"><span><%= t[0] %></span><strong class="<%= (c.cls || '').replace('r', '') %>"><%= c.t %></strong></div><% }) %></div>
+    <% } %>
+    <% if (v.spark && v.spark.length > 2) {
+      const pts = v.spark; const xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
+      const x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+      const d = pts.map(function (p, i) { return (i ? 'L' : 'M') + ((p[0] - x0) / (x1 - x0 || 1) * 1000).toFixed(1) + ' ' + (110 - (p[1] - y0) / (y1 - y0 || 1) * 100).toFixed(1); }).join(' ');
+    %>
+      <p class="fh-sub">Slotkoers <%= new Date(x0 * 1000).getUTCFullYear() %> tot nu</p>
+      <svg class="fh-spark" viewBox="0 0 1000 120" preserveAspectRatio="none"><path d="<%= d %>" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+      <p class="small muted"><%= nf.format(y0) %> laagste · <%= nf.format(y1) %> hoogste (weekslot)</p>
+    <% } %>
+    <% if (v.chips.length) { %>
+      <div class="chips" style="margin-top:14px"><% v.chips.slice(0, 80).forEach(function (c) { %><span class="chip"><%= c %></span><% }) %></div>
+    <% } %>
+    <% if (v.kv.length) { %>
+      <% if (r.id === 'metric') { %><p class="fh-sub">Alle <%= v.kv.length %> kengetallen</p><% } %>
+      <dl class="fh-kv<%= v.kv.length > 40 ? ' scroll' : '' %>" style="margin-top:14px"><% v.kv.forEach(function (e) { const c = cellTxt(e[0], e[1]); %><div><dt title="<%= e[0] %>"><%= e[0] %></dt><dd class="<%= (c.cls || '').replace('r', '') %>"><% if (c.url) { %><a href="<%= c.url %>" target="_blank" rel="noopener nofollow">link</a><% } else { %><%= c.t %><% } %></dd></div><% }) %></dl>
+    <% } %>
+    <% v.tables.forEach(function (t) { %>
+      <% if (t.title) { %><p class="fh-sub"><%= t.title %><% if (t.rows && t.total > t.rows.length) { %> <span class="small muted">(eerste <%= t.rows.length %> van <%= nf.format(t.total) %>)</span><% } %></p><% } %>
+      <% if (t.kvRows) { %>
+        <dl class="fh-kv<%= t.kvRows.length > 40 ? ' scroll' : '' %>"><% t.kvRows.forEach(function (e) { const c = cellTxt(e[0], e[1]); %><div><dt title="<%= e[0] %>"><%= e[0] %></dt><dd><%= c.url ? c.url : c.t %></dd></div><% }) %></dl>
+      <% } else { %>
+        <% if (!t.title && t.total > t.rows.length) { %><p class="small muted" style="margin-top:12px">Eerste <%= t.rows.length %> van <%= nf.format(t.total) %> regels.</p><% } %>
+        <div class="tbl-wrap" style="margin-top:10px"><table class="tbl tbl-tight small"><thead><tr><% t.cols.forEach(function (c) { %><th><%= c %></th><% }) %></tr></thead><tbody>
+        <% t.rows.forEach(function (row) { %><tr><% t.cols.forEach(function (c) { const x = cellTxt(c, row[c]); %><td class="<%= x.cls || '' %>" title="<%= x.title || '' %>"><% if (x.url) { %><a href="<%= x.url %>" target="_blank" rel="noopener nofollow">open</a><% } else { %><%= x.t %><% } %></td><% }) %></tr><% }) %>
+        </tbody></table></div>
+        <% if (t.hiddenCols || (t.nested && t.nested.length)) { %><p class="small muted">Niet in de tabel<%= t.hiddenCols ? ': ' + t.hiddenCols + ' extra kolommen' : '' %><%= t.nested && t.nested.length ? (t.hiddenCols ? ', ' : ': ') + 'geneste velden ' + t.nested.join(', ') : '' %>. Zie de ruwe JSON.</p><% } %>
+      <% } %>
+    <% }) %>
+  <% } %>
+
+  <% if (r.raw) { %>
+  <details class="fh-raw"><summary>Ruwe JSON (<%= kb(r.bytes || r.raw.length) %>)</summary><pre><%= r.raw %><%= r.rawCut ? '\n\n… afgekapt na 40 kB' : '' %></pre></details>
+  <% } %>
+</section>
+<% }) %>
+<% }) %>
+<% } %>
+<%- include('partials/foot') %>
