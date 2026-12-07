@@ -967,7 +967,7 @@ router.post('/community/intrekken', wrap(async (req, res) => {
 // ---------- Zoekmachines ----------
 pub.get('/robots.txt', (req, res) => {
   const base = config.publicUrl.replace(/\/$/, '');
-  res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /mijn\nDisallow: /volg\nDisallow: /status\nDisallow: /community/nieuw\nDisallow: /zoek\nDisallow: /login\nSitemap: ${base}/sitemap.xml\n`);
+  res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /mijn\nDisallow: /volg\nDisallow: /status\nDisallow: /finnhub\nDisallow: /community/nieuw\nDisallow: /zoek\nDisallow: /login\nSitemap: ${base}/sitemap.xml\n`);
 });
 
 pub.get('/sitemap.xml', wrap(async (req, res) => {
@@ -1483,6 +1483,15 @@ router.get('/status/dekking', wrap(async (req, res) => {
   const coverage = require('../coverage');
   const row = await coverage.latestCoverage();
   res.render('coverage', { title: 'FMP-dekking', row, cov: row ? row.result : null });
+}));
+
+// ---------- Finnhub-proefpagina (tijdelijk, ongelinkt) ----------
+router.get('/finnhub', wrap(async (req, res) => {
+  const fh = require('../lib/finnhub');
+  const symbol = fh.SYMBOLS.includes(String(req.query.symbol || '').toUpperCase()) ? String(req.query.symbol).toUpperCase() : 'TSLA';
+  if (!fh.key()) return res.render('finnhub', { title: 'Finnhub-proef', symbol, symbols: fh.SYMBOLS, data: null });
+  const data = await fh.fetchAll(symbol, { fresh: req.query.vers === '1' });
+  res.render('finnhub', { title: `Finnhub-proef · ${symbol}`, symbol, symbols: fh.SYMBOLS, data });
 }));
 
 module.exports = router;
