@@ -1494,6 +1494,16 @@ router.get('/finnhub', wrap(async (req, res) => {
   res.render('finnhub', { title: `Finnhub-proef · ${symbol}`, symbol, symbols: fh.SYMBOLS, data });
 }));
 
+// Proef: aandeelpagina in Guruwatch-stijl met alleen Finnhub-data.
+router.get('/finnhub/aandeel/:symbol?', wrap(async (req, res) => {
+  const fh = require('../lib/finnhub');
+  const symbol = fh.SYMBOLS.includes(String(req.params.symbol || '').toUpperCase()) ? String(req.params.symbol).toUpperCase() : 'TSLA';
+  if (!fh.key()) return res.redirect('/finnhub');
+  const all = await fh.fetchAll(symbol, { fresh: req.query.vers === '1' });
+  const M = require('../lib/finnhubStock').build(all.data, symbol);
+  res.render('finnhub-stock', { title: `${M.name} (Finnhub-proef)`, M, fc: require('../lib/fhCharts'), symbols: fh.SYMBOLS, fetchedAt: all.fetchedAt });
+}));
+
 // Proef: welke cryptomunten FMP heeft (JSON, tijdelijk).
 router.get('/finnhub/fmp-crypto', wrap(async (req, res) => {
   const list = await fmp.request('cryptocurrency-list', {}, { ttl: 60 * 60 * 1000 });

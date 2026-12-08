@@ -326,9 +326,13 @@ async function fetchAll(symbol, { fresh = false } = {}) {
       status: r.status, ms: r.ms, bytes: r.bytes, error: r.error, ...a,
       view: a.state === 'ok' ? safeView(ep, r.data) : null,
       raw: raw.length > RAW_MAX ? raw.slice(0, RAW_MAX) : raw, rawCut: raw.length > RAW_MAX,
+      _data: a.state === 'ok' && ep.id !== 'fin_rep' ? r.data : null,
     };
   });
-  const out = { symbol, fetchedAt: new Date(), results };
+  // Volledige antwoorden (zonder het zware fin_rep) voor de aandeelpagina.
+  const data = {};
+  for (const r of results) { data[r.id] = r._data; delete r._data; }
+  const out = { symbol, fetchedAt: new Date(), results, data };
   cache.set(ck, out, TTL);
   return out;
 }
