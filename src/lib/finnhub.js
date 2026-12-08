@@ -148,7 +148,7 @@ async function wsProbe(symbol) {
 // ---------- Analyse: hoeveel regels en hoe ver terug ----------
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})/;
-const TIME_KEYS = /^(t|time|datetime|timestamp|date)$/i;
+const TIME_KEYS = /^(t|datetime|timestamp|date)$|time$/i;
 
 function scanDates(data) {
   let min = null;
@@ -249,7 +249,7 @@ function view(ep, data) {
   }
   if (ep.id === 'metric') {
     const m = data.metric || {};
-    const pick = [['Beurswaarde (mln)', 'marketCapitalization'], ['K/w (ttm)', 'peTTM'], ['K/b', 'pbAnnual'], ['Dividendrendement %', 'dividendYieldIndicatedAnnual'], ['ROE % (ttm)', 'roeTTM'], ['Brutomarge % (ttm)', 'grossMarginTTM'], ['Netto marge % (ttm)', 'netProfitMarginTTM'], ['Beta', 'beta'], ['52w hoog', '52WeekHigh'], ['52w laag', '52WeekLow'], ['Omzetgroei 5j %', 'revenueGrowth5Y'], ['WPA-groei 5j %', 'epsGrowth5Y']];
+    const pick = [['Beurswaarde', 'marketCapitalization'], ['K/w (ttm)', 'peTTM'], ['K/b', 'pbAnnual'], ['Dividendrendement %', 'dividendYieldIndicatedAnnual'], ['ROE % (ttm)', 'roeTTM'], ['Brutomarge % (ttm)', 'grossMarginTTM'], ['Netto marge % (ttm)', 'netProfitMarginTTM'], ['Beta', 'beta'], ['52w hoog', '52WeekHigh'], ['52w laag', '52WeekLow'], ['Omzetgroei 5j %', 'revenueGrowth5Y'], ['WPA-groei 5j %', 'epsGrowth5Y']];
     v.tiles = pick.filter(([, k]) => m[k] != null).map(([l, k]) => [l, m[k]]);
     v.kv = Object.entries(m);
     const series = data.series || {};
