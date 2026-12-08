@@ -50,6 +50,7 @@
     <div>
       <h1>Finnhub-proef <b><%= symbol %></b></h1>
       <p>Alles wat het proefabonnement van Finnhub teruggeeft, per dataset. Bedoeld om te vergelijken met FMP. Tijdelijke pagina, niet gelinkt en niet in Google.</p>
+      <p style="margin:0 0 12px"><a href="/finnhub/aandeel/<%= encodeURIComponent(symbol) %>" style="color:#fff;font-weight:750;text-decoration:underline">Bekijk als aandeelpagina →</a></p>
       <div class="fh-tickers"><% symbols.forEach(function (s) { %><a href="/finnhub?symbol=<%= encodeURIComponent(s) %>" class="<%= s === symbol ? 'on' : '' %>"><%= s %></a><% }) %></div>
     </div>
   </div>
