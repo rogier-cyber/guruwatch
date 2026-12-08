@@ -186,12 +186,15 @@ function mainArray(data) {
   return best;
 }
 
+const META = new Set(['symbol', 'cik', 'region', 'freq', 'currency', 'metricType', 'atDate']);
+
 function isEmpty(data) {
   if (data == null) return true;
   if (Array.isArray(data)) return data.length === 0;
   if (typeof data === 'object') {
     if (data.s === 'no_data') return true;
-    const vals = Object.values(data);
+    // Velden die alleen de vraag herhalen (symbool, cik, regio) tellen niet als data.
+    const vals = Object.entries(data).filter(([k]) => !META.has(k)).map(([, v]) => v);
     if (!vals.length) return true;
     return vals.every((v) => v == null || v === '' || (Array.isArray(v) && !v.length) || (v && typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length));
   }
@@ -227,6 +230,15 @@ function tableFrom(arr, limit = 40) {
   return { cols: cols.slice(0, 12), hiddenCols: Math.max(0, cols.length - 12), nested, rows: objs.slice(0, limit), total: objs.length };
 }
 
+const push = (v, title, t) => { if (t) v.tables.push({ title, ...t }); };
+
+function safeView(ep, data) {
+  try { return view(ep, data); } catch (err) {
+    console.warn('[finnhub] weergave mislukt', ep.id, err.message);
+    return { kv: [], tables: [], chips: [], tiles: [], spark: null, note: 'Kon dit antwoord niet als tabel tonen; zie de ruwe JSON.' };
+  }
+}
+
 function view(ep, data) {
   const v = { kv: [], tables: [], chips: [], tiles: [], spark: null, note: null };
   if (data == null || typeof data !== 'object') { if (data != null) v.kv.push(['waarde', data]); return v; }
@@ -239,7 +251,7 @@ function view(ep, data) {
     const n = data.t.length;
     const rows = [];
     for (let i = n - 1; i >= Math.max(0, n - 30); i--) rows.push({ datum: data.t[i], open: data.o[i], hoog: data.h[i], laag: data.l[i], slot: data.c[i], volume: data.v[i] });
-    v.tables.push({ title: 'Laatste 30 handelsdagen', ...tableFrom(rows, 30) });
+    push(v, 'Laatste 30 handelsdagen', tableFrom(rows, 30));
     // Weekslot voor een lijntje over de hele historie.
     const pts = [];
     for (let i = 0; i < n; i += 5) pts.push([data.t[i], data.c[i]]);
@@ -259,15 +271,15 @@ function view(ep, data) {
         const periods = a.map((x) => x.period).filter(Boolean).sort();
         return { reeks: name, punten: a.length, van: periods[0] || '', tot: periods[periods.length - 1] || '', laatste: a[0] ? a[0].v : null };
       });
-      if (rows.length) v.tables.push({ title: `Historische reeksen (${freq === 'annual' ? 'jaar' : freq === 'quarterly' ? 'kwartaal' : freq})`, ...tableFrom(rows, 200) });
+      push(v, `Historische reeksen (${freq === 'annual' ? 'jaar' : freq === 'quarterly' ? 'kwartaal' : freq})`, tableFrom(rows, 200));
     }
     return v;
   }
   if (ep.id === 'fin_rep' && Array.isArray(data.data)) {
     const rows = data.data.map((d) => ({ jaar: d.year, kwartaal: d.quarter, form: d.form, ingediend: d.filedDate, balansposten: (d.report && d.report.bs || []).length, resultaatposten: (d.report && d.report.ic || []).length, kasstroomposten: (d.report && d.report.cf || []).length }));
-    v.tables.push({ title: 'Rapporten', ...tableFrom(rows, 60) });
+    push(v, 'Rapporten', tableFrom(rows, 60));
     const last = data.data[0] && data.data[0].report;
-    if (last && Array.isArray(last.ic)) v.tables.push({ title: `Resultatenrekening ${data.data[0].year} zoals gerapporteerd`, ...tableFrom(last.ic, 60) });
+    if (last && Array.isArray(last.ic)) push(v, `Resultatenrekening ${data.data[0].year} zoals gerapporteerd`, tableFrom(last.ic, 60));
     return v;
   }
 
@@ -312,7 +324,7 @@ async function fetchAll(symbol, { fresh = false } = {}) {
     return {
       ...ep, params: ep.params ? Object.fromEntries(Object.entries(ep.params).filter(([k]) => k !== 'token')) : null,
       status: r.status, ms: r.ms, bytes: r.bytes, error: r.error, ...a,
-      view: a.state === 'ok' ? view(ep, r.data) : null,
+      view: a.state === 'ok' ? safeView(ep, r.data) : null,
       raw: raw.length > RAW_MAX ? raw.slice(0, RAW_MAX) : raw, rawCut: raw.length > RAW_MAX,
     };
   });
