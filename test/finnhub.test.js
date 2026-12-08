@@ -24,3 +24,11 @@ test('finnhub: status uit foutmelding', () => {
 test('finnhub: catalogus zet geen sleutel in parameters', () => {
   for (const ep of fh.catalog('TSLA')) assert.ok(!ep.params || !('token' in ep.params));
 });
+
+test('finnhub: antwoord met alleen symbool/cik en lege lijst is leeg (geen crash)', () => {
+  assert.ok(fh.isEmpty({ cik: '', data: [], symbol: 'SAP.DE' }));
+  assert.ok(fh.isEmpty({ data: [], region: 'EU' }));
+  assert.ok(fh.isEmpty({ financials: null, symbol: 'SPY' }));
+  const v = fh.view({ id: 'fin_rep' }, { cik: '1', data: [], symbol: 'X' });
+  assert.ok(v.tables.every((t) => Array.isArray(t.cols) || t.kvRows));
+});

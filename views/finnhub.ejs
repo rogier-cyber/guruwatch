@@ -111,6 +111,7 @@
     <% if (r.id === 'profile2' && r.view.kv.find(function (x) { return x[0] === 'logo' && x[1]; })) { %>
       <p style="margin:14px 0 0"><img class="fh-logo" src="<%= r.view.kv.find(function (x) { return x[0] === 'logo'; })[1] %>" alt="" loading="lazy"></p>
     <% } %>
+    <% if (v.note) { %><p class="fh-msg leeg" style="margin-top:14px"><%= v.note %></p><% } %>
     <% if (v.tiles.length) { %>
       <div class="stats" style="margin-top:14px"><% v.tiles.forEach(function (t) { const c = cellTxt(t[0] === 'Tijd' ? 't' : /^Beurswaarde/.test(t[0]) ? 'marketCapitalization' : '', t[1]); %><div class="stat"><span><%= t[0] %></span><strong class="<%= (c.cls || '').replace('r', '') %>"><%= c.t %></strong></div><% }) %></div>
     <% } %>
@@ -136,8 +137,8 @@
         <dl class="fh-kv<%= t.kvRows.length > 40 ? ' scroll' : '' %>"><% t.kvRows.forEach(function (e) { const c = cellTxt(e[0], e[1]); %><div><dt title="<%= e[0] %>"><%= e[0] %></dt><dd><%= c.url ? c.url : c.t %></dd></div><% }) %></dl>
       <% } else { %>
         <% if (!t.title && t.total > t.rows.length) { %><p class="small muted" style="margin-top:12px">Eerste <%= t.rows.length %> van <%= nf.format(t.total) %> regels.</p><% } %>
-        <div class="tbl-wrap" style="margin-top:10px"><table class="tbl tbl-tight small"><thead><tr><% t.cols.forEach(function (c) { %><th><%= c %></th><% }) %></tr></thead><tbody>
-        <% t.rows.forEach(function (row) { %><tr><% t.cols.forEach(function (c) { const x = cellTxt(c, row[c]); %><td class="<%= x.cls || '' %>" title="<%= x.title || '' %>"><% if (x.url) { %><a href="<%= x.url %>" target="_blank" rel="noopener nofollow">open</a><% } else { %><%= x.t %><% } %></td><% }) %></tr><% }) %>
+        <div class="tbl-wrap" style="margin-top:10px"><table class="tbl tbl-tight small"><thead><tr><% (t.cols || []).forEach(function (c) { %><th><%= c %></th><% }) %></tr></thead><tbody>
+        <% (t.rows || []).forEach(function (row) { %><tr><% (t.cols || []).forEach(function (c) { const x = cellTxt(c, row[c]); %><td class="<%= x.cls || '' %>" title="<%= x.title || '' %>"><% if (x.url) { %><a href="<%= x.url %>" target="_blank" rel="noopener nofollow">open</a><% } else { %><%= x.t %><% } %></td><% }) %></tr><% }) %>
         </tbody></table></div>
         <% if (t.hiddenCols || (t.nested && t.nested.length)) { %><p class="small muted">Niet in de tabel<%= t.hiddenCols ? ': ' + t.hiddenCols + ' extra kolommen' : '' %><%= t.nested && t.nested.length ? (t.hiddenCols ? ', ' : ': ') + 'geneste velden ' + t.nested.join(', ') : '' %>. Zie de ruwe JSON.</p><% } %>
       <% } %>
