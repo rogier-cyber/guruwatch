@@ -1494,5 +1494,25 @@ router.get('/finnhub', wrap(async (req, res) => {
   res.render('finnhub', { title: `Finnhub-proef · ${symbol}`, symbol, symbols: fh.SYMBOLS, data });
 }));
 
+// Proef: welke cryptomunten FMP heeft (JSON, tijdelijk).
+router.get('/finnhub/fmp-crypto', wrap(async (req, res) => {
+  const list = await fmp.request('cryptocurrency-list', {}, { ttl: 60 * 60 * 1000 });
+  const arr = Array.isArray(list) ? list : [];
+  const base = (x) => String(x.symbol || '').replace(/(USD|USDT|EUR|GBP|BTC|ETH)$/, '');
+  const quotes = {};
+  for (const s of ['BTCUSD', 'ETHUSD', 'SOLUSD', 'BTCEUR']) {
+    try { const q = await fmp.quote(s); quotes[s] = q ? { price: q.price, timestamp: q.timestamp, ageSec: q.timestamp ? Math.round(Date.now() / 1000 - q.timestamp) : null } : null; } catch (err) { quotes[s] = err.message; }
+  }
+  res.json({
+    count: arr.length,
+    usdPairs: arr.filter((x) => /USD$/.test(x.symbol || '')).length,
+    uniqueCoins: new Set(arr.map(base)).size,
+    exchanges: arr.reduce((m, x) => { const e = x.exchange || '?'; m[e] = (m[e] || 0) + 1; return m; }, {}),
+    quotes,
+    sample: arr.slice(0, 5),
+    symbols: arr.map((x) => x.symbol),
+  });
+}));
+
 module.exports = router;
 module.exports.publicRouter = pub;
