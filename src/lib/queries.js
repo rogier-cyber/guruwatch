@@ -226,7 +226,7 @@ async function fundsList() {
 }
 
 async function fundBySlug(slug) {
-  return db.one('SELECT * FROM funds WHERE slug = $1 OR cik = $1', [slug]);
+  return db.one('SELECT * FROM funds WHERE featured AND (slug = $1 OR cik = $1)', [slug]);
 }
 
 async function fundPeriods(cik) {
@@ -243,7 +243,7 @@ async function fundsHolding(symbol) {
   return db.many(
     `SELECT f.slug, f.name, f.manager, h.shares, h.value, h.weight, h.period
      FROM funds f JOIN fund_holdings h ON h.cik = f.cik AND h.period = f.latest_period
-     WHERE h.symbol = $1 AND h.put_call = '' ORDER BY h.weight DESC`,
+     WHERE f.featured AND h.symbol = $1 AND h.put_call = '' ORDER BY h.weight DESC`,
     [symbol]
   );
 }
@@ -253,7 +253,7 @@ async function popularAmongFunds(limit = 20) {
   return db.many(
     `SELECT h.symbol, max(h.issuer) AS issuer, coalesce((SELECT c.name FROM companies c WHERE c.symbol = h.symbol), initcap(max(h.issuer))) AS name, count(DISTINCT h.cik)::int AS funds, sum(h.value) AS value, avg(h.weight) AS avg_weight
      FROM funds f JOIN fund_holdings h ON h.cik = f.cik AND h.period = f.latest_period
-     WHERE h.symbol IS NOT NULL AND h.put_call = ''
+     WHERE f.featured AND h.symbol IS NOT NULL AND h.put_call = ''
      GROUP BY h.symbol ORDER BY count(DISTINCT h.cik) DESC, sum(h.value) DESC LIMIT $1`,
     [limit]
   );
@@ -273,7 +273,7 @@ async function counts() {
     (SELECT count(*) FROM grades)::int AS grades,
     (SELECT count(*) FROM insider_trades)::int AS insiders,
     (SELECT count(*) FROM analysts)::int AS analysts,
-    (SELECT count(*) FROM funds WHERE latest_period IS NOT NULL)::int AS funds`);
+    (SELECT count(*) FROM funds WHERE featured AND latest_period IS NOT NULL)::int AS funds`);
 }
 
 // Volglijst

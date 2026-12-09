@@ -92,6 +92,8 @@ async function syncFundList(list) {
       [f.cik, f.name, f.manager, slugify(f.manager || f.name) || f.cik, f.style || null, f.bio || null, !!f.quant]
     );
   }
+  // Fondsen die uit de lijst zijn gehaald (bv. Burry, gestopt met 13F) verdwijnen van de site; de data blijft bewaard.
+  await db.query('UPDATE funds SET featured = false WHERE featured AND NOT (cik = ANY($1))', [list.map((f) => f.cik)]);
 }
 
 const HOLDING_COLS = ['cik', 'period', 'cusip', 'put_call', 'symbol', 'issuer', 'title_of_class', 'shares', 'value', 'weight', 'filing_date'];

@@ -36,8 +36,6 @@ module.exports = [
     bio: 'De portefeuille van Daily Journal, decennialang beheerd door Buffetts partner Charlie Munger (overleden in 2023).' },
   { cik: '0001709323', name: 'Himalaya Capital', manager: 'Li Lu', style: 'Value',
     bio: 'Door Charlie Munger aangeprezen belegger met een kleine, geconcentreerde portefeuille in de VS en Azië.' },
-  { cik: '0001649339', name: 'Scion Asset Management', manager: 'Michael Burry', style: 'Opportunistisch',
-    bio: 'Bekend van "The Big Short". Contrair en wisselvallig; stopte eind 2025 met het indienen van 13F-filings.' },
   { cik: '0001350694', name: 'Bridgewater Associates', manager: 'Ray Dalio', style: 'Macro', quant: true,
     bio: 'Het grootste hedgefonds ter wereld, gebouwd op macro-economische principes en spreiding.' },
   { cik: '0001037389', name: 'Renaissance Technologies', manager: 'Jim Simons', style: 'Quant', quant: true,
