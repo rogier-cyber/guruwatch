@@ -48,6 +48,74 @@ function priceLine(points, { width = 920, height = 300, fmt = (v) => String(v) }
   </svg>`;
 }
 
+// Koersdoel-schaal: laagste en hoogste koersdoel, mediaan, gemiddelde en huidige koers op één lijn.
+function targetRange(t, price, { width = 920, height = 132, fmt = (v) => String(v) } = {}) {
+  if (!t || !(t.low > 0) || !(t.high > 0) || !(price > 0)) return '';
+  const pad = { l: 24, r: 24 };
+  const W = width - pad.l - pad.r;
+  const lo = Math.min(t.low, price);
+  const hi = Math.max(t.high, price);
+  const span = hi - lo || 1;
+  const X = (v) => pad.l + ((v - lo) / span) * W;
+  const y = 64;
+  const compact = width < 500;
+  const lbl = (v, txt, cls, above) => {
+    const x = X(v);
+    const anchor = x > width - 70 ? 'end' : x < 70 ? 'start' : 'middle';
+    return above
+      ? `<text x="${x.toFixed(1)}" y="${y - 22}" text-anchor="${anchor}" class="tr-l ${cls}">${esc(txt)}</text><text x="${x.toFixed(1)}" y="${y - 38}" text-anchor="${anchor}" class="tr-k">${esc(fmt(v))}</text>`
+      : `<text x="${x.toFixed(1)}" y="${y + 34}" text-anchor="${anchor}" class="tr-k">${esc(fmt(v))}</text><text x="${x.toFixed(1)}" y="${y + 50}" text-anchor="${anchor}" class="tr-l ${cls}">${esc(txt)}</text>`;
+  };
+  const gap = compact ? 70 : 90;
+  const far = (a, b) => Math.abs(X(a) - X(b)) > gap;
+  return `<svg viewBox="0 0 ${width} ${height}" class="fh-range" role="img" aria-label="Koersdoelen van laag tot hoog">
+    <defs><linearGradient id="trg${width}" x1="0" x2="1"><stop offset="0" stop-color="#d62839" stop-opacity=".55"/><stop offset=".5" stop-color="#94a3b8" stop-opacity=".45"/><stop offset="1" stop-color="#10b981" stop-opacity=".6"/></linearGradient></defs>
+    <rect x="${X(t.low).toFixed(1)}" y="${y - 6}" width="${Math.max(2, X(t.high) - X(t.low)).toFixed(1)}" height="12" rx="6" fill="url(#trg${width})"/>
+    ${lbl(t.low, 'laagste', 'neg', false)}${lbl(t.high, 'hoogste', 'pos', false)}
+    ${!compact && t.median > 0 && Math.abs(X(t.median) - X(t.mean)) > 8 ? `<line x1="${X(t.median).toFixed(1)}" x2="${X(t.median).toFixed(1)}" y1="${y - 10}" y2="${y + 10}" class="tr-med"><title>Mediaan ${esc(fmt(t.median))}</title></line>` : ''}
+    <circle cx="${X(t.mean).toFixed(1)}" cy="${y}" r="9" class="tr-mean"><title>Gemiddeld koersdoel ${esc(fmt(t.mean))}</title></circle>
+    ${lbl(t.mean, 'gemiddeld doel', 'mean', true)}
+    <line x1="${X(price).toFixed(1)}" x2="${X(price).toFixed(1)}" y1="${y - 16}" y2="${y + 16}" class="tr-px"/>
+    ${far(price, t.mean) ? lbl(price, 'koers nu', 'px', true) : far(price, t.low) && far(price, t.high) ? lbl(price, 'koers nu', 'px', false) : ''}
+  </svg>`;
+}
+
+// Consensus-koersdoel door de tijd (band laag–hoog + gemiddelde) met de koers erdoorheen.
+function targetChart(hist, prices, { width = 920, height = 320, fmt = (v) => String(v) } = {}) {
+  if (!hist || hist.length < 4) return '';
+  const t0 = hist[0].t;
+  const px = (prices || []).filter((p) => p.t >= t0 && p.c > 0);
+  const t1 = Math.max(hist[hist.length - 1].t, px.length ? px[px.length - 1].t : 0);
+  const pad = { l: 56, r: 14, t: 16, b: 28 };
+  const W = width - pad.l - pad.r;
+  const H = height - pad.t - pad.b;
+  const vals = [...hist.flatMap((h) => [h.low, h.high, h.mean]), ...px.map((p) => p.c)].filter((v) => v > 0);
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  const tk = ticks(lo * 0.95, hi * 1.03, 4);
+  const y0 = Math.min(lo * 0.95, tk[0]);
+  const y1 = Math.max(hi * 1.03, tk[tk.length - 1]);
+  const X = (t) => pad.l + ((t - t0) / (t1 - t0 || 1)) * W;
+  const Y = (v) => pad.t + H - ((v - y0) / (y1 - y0 || 1)) * H;
+  const path = (arr, k) => arr.map((p, i) => `${i ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(p[k]).toFixed(1)}`).join('');
+  const hv = hist.filter((h) => h.low > 0 && h.high > 0);
+  const band = hv.length > 1 ? path(hv, 'high') + hv.slice().reverse().map((p) => `L${X(p.t).toFixed(1)},${Y(p.low).toFixed(1)}`).join('') + 'Z' : '';
+  const grid = tk.map((v) => `<line x1="${pad.l}" x2="${pad.l + W}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="tl-grid"/><text x="${pad.l - 8}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" class="tl-axis">${esc(fmt(v))}</text>`).join('');
+  const yrs = [];
+  for (let y = new Date(t0).getUTCFullYear() + 1; y <= new Date(t1).getUTCFullYear(); y++) yrs.push(y);
+  const xl = yrs.map((y) => { const x = X(Date.UTC(y, 0, 1)); return `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${pad.t}" y2="${pad.t + H}" class="tl-grid fh-vgrid"/><text x="${x.toFixed(1)}" y="${height - 8}" text-anchor="middle" class="tl-axis">${y}</text>`; }).join('');
+  const lh = hist[hist.length - 1];
+  const lp = px[px.length - 1];
+  return `<svg viewBox="0 0 ${width} ${height}" class="fh-line fh-tchart" role="img" aria-label="Koersdoel door de tijd met koers">
+    ${grid}${xl}
+    ${band ? `<path d="${band}" class="tc-band"/>` : ''}
+    <path d="${path(hist, 'mean')}" class="tc-mean"/>
+    ${px.length > 1 ? `<path d="${path(px, 'c')}" class="tc-px"/>` : ''}
+    <circle cx="${X(lh.t).toFixed(1)}" cy="${Y(lh.mean).toFixed(1)}" r="4.5" class="tc-dot-mean"/>
+    ${lp ? `<circle cx="${X(lp.t).toFixed(1)}" cy="${Y(lp.c).toFixed(1)}" r="4.5" class="tc-dot-px"/>` : ''}
+  </svg>`;
+}
+
 // Gestapelde kolommen per jaar. series: [{label, values[]}], years: [..]
 function stackedCols(years, series, { width = 620, height = 280, fmt = (v) => String(v) } = {}) {
   if (!years.length || !series.length) return '';
@@ -138,8 +206,8 @@ function msprBars(items, { width = 920, height = 200 } = {}) {
 }
 
 // Desktop- en telefoonversie naast elkaar (CSS .rsp toont er één), zoals charts.both.
-const MOBILE = { priceLine: { width: 380, height: 250 }, stackedCols: { width: 380, height: 260 }, estimateBars: { width: 380, height: 240 }, msprBars: { width: 380, height: 180 } };
-const FNS = { priceLine, stackedCols, estimateBars, msprBars };
+const MOBILE = { targetRange: { width: 380, height: 132 }, targetChart: { width: 380, height: 260 }, priceLine: { width: 380, height: 250 }, stackedCols: { width: 380, height: 260 }, estimateBars: { width: 380, height: 240 }, msprBars: { width: 380, height: 180 } };
+const FNS = { targetRange, targetChart, priceLine, stackedCols, estimateBars, msprBars };
 const both = Object.fromEntries(Object.entries(FNS).map(([name, fn]) => [name, (...args) => {
   const idx = fn.length;
   const d = fn(...args);
@@ -149,4 +217,4 @@ const both = Object.fromEntries(Object.entries(FNS).map(([name, fn]) => [name, (
   return `<div class="rsp"><div class="rsp-d">${d}</div><div class="rsp-m">${fn(...a2) || d}</div></div>`;
 }]));
 
-module.exports = { priceLine, stackedCols, estimateBars, msprBars, both, PALETTE };
+module.exports = { targetRange, targetChart, priceLine, stackedCols, estimateBars, msprBars, both, PALETTE };

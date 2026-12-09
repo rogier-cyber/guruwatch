@@ -1,6 +1,30 @@
 <%- include('partials/head') %>
 <% const f = M.f; const tone = M.tone; const PAL = fc.PALETTE; %>
 <style>
+  .fh-tgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
+  .fh-tgrid div { padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .fh-tgrid div.main { border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
+  .fh-tgrid span { font-size: 12px; color: var(--muted); font-weight: 650; }
+  .fh-tgrid strong { font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .fh-tgrid em { font-style: normal; font-size: 12.5px; font-weight: 650; }
+  .fh-range { width: 100%; height: auto; display: block; margin: 6px 0 4px; }
+  .tr-k { font-size: 14px; font-weight: 750; fill: var(--text); font-variant-numeric: tabular-nums; }
+  .tr-l { font-size: 12px; font-weight: 650; fill: var(--muted); }
+  .tr-l.neg { fill: var(--neg); } .tr-l.pos { fill: var(--pos); } .tr-l.mean { fill: var(--navy); } .tr-l.px { fill: var(--red); }
+  .tr-mean { fill: var(--navy); stroke: #fff; stroke-width: 3; }
+  .tr-med { stroke: var(--navy); stroke-width: 2; stroke-dasharray: 2 2; }
+  .tr-px { stroke: var(--red); stroke-width: 3; stroke-linecap: round; }
+  .tc-band { fill: color-mix(in srgb, var(--navy) 6%, transparent); stroke: color-mix(in srgb, var(--navy) 18%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .tc-mean { fill: none; stroke: var(--navy); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+  .tc-px { fill: none; stroke: var(--red); stroke-width: 1.75; vector-effect: non-scaling-stroke; }
+  .tc-dot-mean { fill: var(--navy); stroke: #fff; stroke-width: 2; } .tc-dot-px { fill: var(--red); stroke: #fff; stroke-width: 2; }
+  .fh-tleg { font-size: 13px; margin: 10px 0 0; line-height: 2; }
+  .fh-tleg b { display: inline-block; width: 18px; border-radius: 2px; margin: 0 7px 0 0; vertical-align: middle; }
+  .fh-tleg b + b, .fh-tleg b:not(:first-child) { margin-left: 16px; }
+  .fh-tleg b.ln { height: 3px; }
+  .fh-tleg b.band { height: 12px; background: color-mix(in srgb, var(--navy) 8%, transparent); border: 1px solid color-mix(in srgb, var(--navy) 22%, transparent); }
+  .fh-tsub { margin: 22px 0 6px; font-size: 16px; }
+  @media (max-width: 760px) { .fh-tgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fh-tgrid div.main { grid-column: 1 / -1; order: -1; } }
   .fh-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--amber) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--amber) 28%, var(--line)); font-size: 13px; margin-bottom: 18px; }
   .fh-bar strong { font-weight: 800; }
   .fh-bar .fh-tk { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -131,6 +155,28 @@
     <% } %>
   </div>
   <% if (M.counts) { %><div class="av-chart"><%- charts.ratingDist(M.counts, { width: 340, height: 180 }) %></div><% } %>
+</section>
+<% } %>
+
+<% if (M.target || M.targetHist.length) { %>
+<section class="card tint-violet">
+  <div class="card-h"><h2>Koersdoelen van analisten</h2><span class="small muted"><% if (M.target) { %><%= M.target.n %> analisten · bijgewerkt <%= f.date(M.target.updated) %><% } %></span></div>
+  <% if (M.target) { const tp = function (v) { return v == null ? '' : (v >= 0 ? '▲ ' : '▼ ') + f.pct(v); }; %>
+  <div class="fh-tgrid">
+    <div><span>Laagste doel</span><strong><%= f.price(M.target.low) %></strong><em class="<%= tone(M.target.lowUp) %>"><%= tp(M.target.lowUp) %></em></div>
+    <div><span>Mediaan</span><strong><%= f.price(M.target.median) %></strong><em class="<%= tone(M.target.medianUp) %>"><%= tp(M.target.medianUp) %></em></div>
+    <div class="main"><span>Gemiddeld doel</span><strong><%= f.price(M.target.mean) %></strong><em class="<%= tone(M.target.upside) %>"><%= tp(M.target.upside) %></em></div>
+    <div><span>Hoogste doel</span><strong><%= f.price(M.target.high) %></strong><em class="<%= tone(M.target.highUp) %>"><%= tp(M.target.highUp) %></em></div>
+    <div><span>Koers nu</span><strong><%= f.price(M.price) %></strong><em class="muted"><%= M.quoteTime %></em></div>
+  </div>
+  <%- fc.both.targetRange(M.target, M.price, { fmt: function (v) { return f.price(v).replace(/,\d\d$/, ''); } }) %>
+  <% } %>
+  <% if (M.targetHist.length) { %>
+  <h3 class="fh-tsub">Koersdoel door de tijd</h3>
+  <% if (M.targetTrend) { %><p class="small muted">Het gemiddelde koersdoel ging in drie jaar van <%= f.price(M.targetTrend.from) %> naar <%= f.price(M.targetTrend.to) %> (<span class="<%= tone(M.targetTrend.change) %>"><%= f.pct(M.targetTrend.change) %></span>)<% if (M.targetTrend.year != null) { %>, waarvan <span class="<%= tone(M.targetTrend.year) %>"><%= f.pct(M.targetTrend.year) %></span> in het laatste jaar<% } %>.</p><% } %>
+  <%- fc.both.targetChart(M.targetHist, M.prices, { fmt: function (v) { return f.price(v).replace(/,\d\d$/, ''); } }) %>
+  <p class="fh-tleg"><b class="ln" style="background:var(--navy)"></b>Gemiddeld koersdoel<b class="band"></b>Laagste tot hoogste doel<b class="ln" style="background:var(--red)"></b>Koers</p>
+  <% } %>
 </section>
 <% } %>
 

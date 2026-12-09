@@ -159,6 +159,33 @@ function build(D, symbol) {
   if (pt && isNum(pt.targetMean) && pt.targetMean > 0 && (!pt.lastUpdated || Date.parse(pt.lastUpdated.slice(0, 10)) > now - 183 * DAY)) {
     M.target = { mean: pt.targetMean, median: pt.targetMedian, low: pt.targetLow, high: pt.targetHigh, n: pt.numberAnalysts, updated: pt.lastUpdated, upside: M.price ? pt.targetMean / M.price - 1 : null };
   }
+  if (M.target && M.price) {
+    const up = (v) => (isNum(v) && v > 0 ? v / M.price - 1 : null);
+    M.target.lowUp = up(M.target.low);
+    M.target.highUp = up(M.target.high);
+    M.target.medianUp = up(M.target.median);
+  }
+
+  // Koersdoel door de tijd (consensus), laatste 3 jaar, één punt per week.
+  M.targetHist = [];
+  const ph = arr(d('pt_hist'))
+    .map((x) => ({ t: Date.parse(String(x.lastUpdated || '').slice(0, 10)), mean: x.targetMean, low: x.targetLow, high: x.targetHigh, median: x.targetMedian, n: x.numberAnalysts }))
+    .filter((x) => x.t > now - 3 * 365.25 * DAY && isNum(x.mean) && x.mean > 0)
+    .sort((a, b) => a.t - b.t);
+  let lastWeek = -1;
+  ph.forEach((x, i) => {
+    const wk = Math.floor(x.t / (7 * DAY));
+    if (wk !== lastWeek || i === ph.length - 1) { if (wk === lastWeek) M.targetHist.pop(); M.targetHist.push(x); lastWeek = wk; }
+  });
+  // Alleen tonen als de reeks tot recent loopt.
+  if (M.targetHist.length < 4 || M.targetHist[M.targetHist.length - 1].t < now - 183 * DAY) M.targetHist = [];
+  if (M.targetHist.length) {
+    const first = M.targetHist[0];
+    const lastT = M.targetHist[M.targetHist.length - 1];
+    M.targetTrend = { from: first.mean, to: lastT.mean, change: lastT.mean / first.mean - 1, since: first.t };
+    const yearAgo = M.targetHist.find((x) => x.t >= now - 365 * DAY);
+    if (yearAgo) M.targetTrend.year = lastT.mean / yearAgo.mean - 1;
+  }
 
   // Up- en downgrades (laatste 12 maanden)
   const ud = arr(d('updown')).filter((x) => x.gradeTime * 1000 > now - 365 * DAY).sort((a, b) => b.gradeTime - a.gradeTime);
