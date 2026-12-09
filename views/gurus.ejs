@@ -1,7 +1,8 @@
 <%- include('partials/head') %>
 <%
   var initials = function (n) { return String(n || '?').split(/\s+/).filter(Boolean).map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase(); };
-  var tone = function (s) { s = String(s || '').toLowerCase(); return /activist/.test(s) ? 'act' : /macro/.test(s) ? 'mac' : /growth|disrupt|tech/.test(s) ? 'gro' : /quant/.test(s) ? 'qua' : /quality/.test(s) ? 'qly' : 'val'; };
+  var tones = { value: 'val', quality: 'qly', groei: 'gro', activist: 'act', macro: 'mac', opportunistisch: 'opp', quant: 'qua' };
+  var tone = function (s) { return tones[String(s || '').toLowerCase()] || 'val'; };
 %>
 <section class="hero hero-sm">
   <div class="hero-in">
@@ -10,16 +11,37 @@
       <p>Wat kopen en verkopen de bekendste beleggers ter wereld? Elk kwartaal moeten zij hun Amerikaanse aandelen melden bij de SEC (13F). Wij zetten het voor je op een rij.</p>
     </div>
     <div class="gk-hero-kpis">
-      <div><strong><%= cards.length %></strong><span>guru's</span></div>
+      <div><strong><%= allCount %></strong><span>guru's</span></div>
       <div><strong><%= fmt.money(totalValue) %></strong><span>samen belegd</span></div>
       <div><strong><%= together.length %></strong><span>aandelen samen gekocht</span></div>
     </div>
   </div>
 </section>
 
-<nav class="filters" aria-label="Filter op stijl">
-  <% styles.forEach(function (s) { %><a href="/gurus<%= s === 'Alle' ? '' : '?stijl=' + encodeURIComponent(s) %>" class="<%= style === s ? 'on' : '' %>"><%= s %></a><% }) %>
+<section class="gs-wrap" aria-labelledby="gs-h">
+  <div class="gs-head">
+    <h2 id="gs-h">Kies een beleggingsstijl</h2>
+    <p>Elke guru heeft een eigen aanpak. Klik op een stijl om alleen die beleggers te zien.</p>
+  </div>
+  <div class="gs-grid">
+  <% styleGroups.forEach(function (g) { var on = style === g.key; %>
+    <a class="gs gs-<%= g.tone %><%= on ? ' on' : '' %>" href="<%= on ? '/gurus' : '/gurus?stijl=' + encodeURIComponent(g.key) %>#gurulijst" aria-current="<%= on ? 'true' : 'false' %>">
+      <span class="gs-top"><b class="gk-style gk-<%= g.tone %>"><%= g.label %></b><span class="gs-n"><%= g.count %> <%= g.count === 1 ? 'guru' : "guru's" %></span></span>
+      <span class="gs-txt"><%= g.text %></span>
+      <span class="gs-foot">
+        <span class="gs-avs"><% g.members.forEach(function (m) { %><i class="gk-<%= g.tone %>" title="<%= m %>"><%= initials(m) %></i><% }) %><% if (g.more) { %><i class="gs-more">+<%= g.more %></i><% } %></span>
+        <span class="gs-v"><%= fmt.money(g.value) %></span>
+      </span>
+    </a>
+  <% }) %>
+  </div>
+</section>
+
+<nav class="filters" id="gurulijst" aria-label="Filter op stijl">
+  <a href="/gurus#gurulijst" class="<%= style === 'Alle' ? 'on' : '' %>">Alle <span class="f-n"><%= allCount %></span></a>
+  <% styleGroups.forEach(function (g) { %><a href="/gurus?stijl=<%= encodeURIComponent(g.key) %>#gurulijst" class="<%= style === g.key ? 'on' : '' %>"><%= g.label %> <span class="f-n"><%= g.count %></span></a><% }) %>
 </nav>
+<% if (activeStyle) { %><p class="gs-active"><b><%= activeStyle.label %>:</b> <%= activeStyle.text %> <a href="/gurus#gurulijst">Toon alle guru's</a></p><% } %>
 
 <div class="gk-grid">
 <% cards.forEach(function (f) { var vals = f.series.map(function (s) { return s.value; }); %>

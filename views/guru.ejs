@@ -1,7 +1,8 @@
 <%- include('partials/head') %>
 <%
   var initials = function (n) { return String(n || '?').split(/\s+/).filter(Boolean).map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase(); };
-  var tone = function (s) { s = String(s || '').toLowerCase(); return /activist/.test(s) ? 'act' : /macro/.test(s) ? 'mac' : /growth|disrupt|tech/.test(s) ? 'gro' : /quant/.test(s) ? 'qua' : /quality/.test(s) ? 'qly' : 'val'; };
+  var tones = { value: 'val', quality: 'qly', groei: 'gro', activist: 'act', macro: 'mac', opportunistisch: 'opp', quant: 'qua' };
+  var tone = function (s) { return tones[String(s || '').toLowerCase()] || 'val'; };
   var kindTag = function (k, chg) {
     if (k === 'new') return '<span class="tag pos">Nieuw</span>';
     if (k === 'added') return '<span class="tag pos">+' + fmt.pct(chg, false) + '</span>';
@@ -16,7 +17,7 @@
   <div class="gu-hero-in">
     <span class="gu-av gk-<%= tone(fund.style) %>"><%= initials(fund.manager || fund.name) %></span>
     <div class="gu-id">
-      <span class="gu-k"><%= fund.style || 'Belegger' %></span>
+      <% if (fund.style) { %><a class="gu-k gu-k-link" href="/gurus?stijl=<%= encodeURIComponent(fund.style) %>#gurulijst" title="Bekijk alle <%= fund.style %>-guru's">Stijl: <%= fund.style %> ›</a><% } else { %><span class="gu-k">Belegger</span><% } %>
       <h1>Portefeuille van <%= fund.manager || fund.name %></h1>
       <p class="gu-fund"><%= fund.name %><% if (!empty) { %> · 13F over <%= gc.qLabel(cur.period) %><% } %></p>
       <% if (fund.bio) { %><% fmt.paras(fund.bio).forEach(function (t) { %><p class="gu-bio"><%= t %></p><% }) %><% } %>
