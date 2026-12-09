@@ -63,7 +63,7 @@ test('finnhub-aandeelpagina: koersdoelen laag/hoog en koersdoel door de tijd', a
   const day = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10) + ' 00:00:00';
   const hist = Array.from({ length: 300 }, (_, i) => ({ lastUpdated: day((300 - i) * 4), numberAnalysts: 40, targetMean: 200 + i, targetMedian: 205 + i, targetLow: 100 + i, targetHigh: 300 + i }));
   hist.push({ lastUpdated: day(2000), targetMean: 50, targetLow: 40, targetHigh: 60 });
-  const M = build({ quote: { c: 400, dp: 1 }, pt: { lastUpdated: day(1), numberAnalysts: 44, targetHigh: 600, targetLow: 120, targetMean: 352, targetMedian: 364 }, pt_hist: hist }, 'TSLA');
+  const M = build({ quote: { c: 400, dp: 1 }, pt: { lastUpdated: day(1), numberAnalysts: 44, targetHigh: 600, targetLow: 120, targetMean: 352, targetMedian: 364 }, pt_hist: { symbol: 'TSLA', data: hist } }, 'TSLA');
   assert.ok(Math.abs(M.target.lowUp - (120 / 400 - 1)) < 1e-9);
   assert.ok(M.targetHist.length > 100 && M.targetHist.every((x) => x.t > Date.now() - 3.1 * 365 * 86400000));
   assert.ok(M.targetTrend && M.targetTrend.change > 0);

@@ -168,7 +168,8 @@ function build(D, symbol) {
 
   // Koersdoel door de tijd (consensus), laatste 3 jaar, één punt per week.
   M.targetHist = [];
-  const ph = arr(d('pt_hist'))
+  const phRaw = d('pt_hist');
+  const ph = arr(Array.isArray(phRaw) ? phRaw : phRaw && phRaw.data)
     .map((x) => ({ t: Date.parse(String(x.lastUpdated || '').slice(0, 10)), mean: x.targetMean, low: x.targetLow, high: x.targetHigh, median: x.targetMedian, n: x.numberAnalysts }))
     .filter((x) => x.t > now - 3 * 365.25 * DAY && isNum(x.mean) && x.mean > 0)
     .sort((a, b) => a.t - b.t);
