@@ -61,6 +61,7 @@ function catalog(symbol) {
     // Analisten
     { group: 'Analisten', id: 'reco', title: 'Adviestrend', dataset: 'Recommendation trends', path: 'stock/recommendation', params: { symbol: s } },
     { group: 'Analisten', id: 'pt', title: 'Koersdoel (consensus)', dataset: 'Price target / Historical Target', path: 'stock/price-target', params: { symbol: s } },
+    { group: 'Analisten', id: 'pt_hist', title: 'Koersdoel door de tijd', dataset: 'Price target / Historical Target', path: 'stock/historical-price-target', params: { symbol: s } },
     { group: 'Analisten', id: 'updown', title: 'Up- en downgrades', dataset: 'Upgrade/Downgrade', path: 'stock/upgrade-downgrade', params: { symbol: s, from: day(yearsAgo(30)), to: day(new Date()) } },
     { group: 'Analisten', id: 'eps_a', title: 'Winstverwachting per aandeel (jaar)', dataset: 'Estimates', path: 'stock/eps-estimate', params: { symbol: s, freq: 'annual' } },
     { group: 'Analisten', id: 'eps_q', title: 'Winstverwachting per aandeel (kwartaal)', dataset: 'Estimates', path: 'stock/eps-estimate', params: { symbol: s, freq: 'quarterly' } },
