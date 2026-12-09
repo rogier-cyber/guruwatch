@@ -14,8 +14,16 @@ const viz = require('./lib/vizCharts');
 const pages = require('./routes/pages');
 const ingest = require('./ingest');
 
+// Cache-busting: versie van css/js volgt automatisch uit de inhoud, zodat een wijziging nooit
+// achter een oude (7 dagen gecachte) versie blijft hangen.
+const assetV = {};
+for (const f of ['style.css', 'search.js', 'ui.js']) {
+  try { assetV[f] = require('crypto').createHash('sha1').update(require('fs').readFileSync(path.join(__dirname, '..', 'public', f))).digest('hex').slice(0, 10); } catch (e) { assetV[f] = String(Date.now()); }
+}
+
 const app = express();
 app.set('view engine', 'ejs');
+app.locals.assetV = assetV;
 app.set('views', path.join(__dirname, '..', 'views'));
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
