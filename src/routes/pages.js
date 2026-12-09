@@ -21,6 +21,7 @@ const config = require('../config');
 const gq = require('../lib/guruQueries');
 const guru = require('../lib/guru');
 const guruCharts = require('../lib/guruCharts');
+const { STYLES: GURU_STYLES } = require('../lib/funds');
 const viz = require('../lib/vizCharts');
 const tr = require('../lib/transcripts');
 const tl = require('../lib/translate');
@@ -278,26 +279,34 @@ pub.get('/gurus', wrap(async (req, res) => {
     if (!topsBy.has(r.cik)) topsBy.set(r.cik, []);
     topsBy.get(r.cik).push(r);
   }
-  const STYLES = ['Alle', 'Value', 'Activist', 'Growth', 'Macro', 'Quality', 'Quant'];
-  const style = STYLES.includes(req.query.stijl) ? req.query.stijl : 'Alle';
-  const cards = funds
+  const keys = GURU_STYLES.map((x) => x.key);
+  const asked = String(req.query.stijl || '').toLowerCase();
+  const style = keys.find((k) => k.toLowerCase() === asked) || 'Alle';
+  const all = funds
     .filter((f) => f.latest_period)
     .map((f) => {
       const s = seriesBy.get(f.cik) || [];
       const yearAgo = s.length >= 5 ? s[s.length - 5].value : null;
       return { ...f, series: s, tops: topsBy.get(f.cik) || [], growth: yearAgo && f.latest_value ? Number(f.latest_value) / yearAgo - 1 : null,
         stale: Date.now() - new Date(f.latest_period).getTime() > 240 * 864e5 };
-    })
-    .filter((f) => style === 'Alle' || String(f.style || '').toLowerCase().includes(style.toLowerCase()));
+    });
+  const cards = all.filter((f) => style === 'Alle' || f.style === style);
+  // Overzicht per stijl: aantal guru's, samen belegd en de grootste namen (voor de avatars).
+  const styleGroups = GURU_STYLES.map((x) => {
+    const members = all.filter((f) => f.style === x.key).sort((a, b) => (Number(b.latest_value) || 0) - (Number(a.latest_value) || 0));
+    return { ...x, count: members.length, value: members.reduce((t, f) => t + (Number(f.latest_value) || 0), 0),
+      members: members.slice(0, 5).map((f) => f.manager || f.name), more: Math.max(0, members.length - 5) };
+  }).filter((g) => g.count);
+  const activeStyle = GURU_STYLES.find((x) => x.key === style) || null;
   const base = config.publicUrl.replace(/\/$/, '');
-  const totalValue = cards.reduce((t, f) => t + (Number(f.latest_value) || 0), 0);
+  const totalValue = all.reduce((t, f) => t + (Number(f.latest_value) || 0), 0);
   res.render('gurus', {
     title: "Belegger Guru's: de portefeuilles van de beste beleggers",
     seo: {
-      description: `Bekijk wat ${cards.length} bekende beleggers zoals Warren Buffett, Bill Ackman en Mohnish Pabrai kopen en verkopen, op basis van hun 13F-filings bij de SEC.`,
+      description: `Bekijk wat ${all.length} bekende beleggers zoals Warren Buffett, Bill Ackman en Mohnish Pabrai kopen en verkopen, op basis van hun 13F-filings bij de SEC.`,
       canonical: `${base}/gurus`,
     },
-    cards, popular, together, style, styles: STYLES, totalValue, gc: guruCharts,
+    cards, popular, together, style, styleGroups, activeStyle, allCount: all.length, totalValue, gc: guruCharts,
   });
 }));
 

@@ -84,9 +84,18 @@ async function refreshQuotes() {
 // de nieuwste altijd opnieuw, oudere alleen als ze nog ontbreken.
 async function refreshFund(cik) {
   const meta = await db.one('SELECT quant FROM funds WHERE cik = $1', [cik]);
-  const dates = await fmp.institutionalDates(cik);
-  const sorted = dates
-    .filter((d) => d && d.year && d.quarter)
+  // Een fonds kan later onder een nieuwe CIK filen (bv. Pershing Square sinds Q2 2026). Per kwartaal
+  // nemen we de nieuwste filer die het kwartaal heeft, en bewaren alles onder de oorspronkelijke CIK.
+  const def = funds.find((f) => f.cik === cik);
+  const filers = [cik, ...((def && def.filers) || [])];
+  const byQuarter = new Map();
+  for (const filer of filers) {
+    const list = filer === cik ? await fmp.institutionalDates(filer) : await fmp.institutionalDates(filer).catch(() => []);
+    for (const d of list) {
+      if (d && d.year && d.quarter) byQuarter.set(`${d.year}-${d.quarter}`, { ...d, filer });
+    }
+  }
+  const sorted = [...byQuarter.values()]
     .sort((a, b) => b.year - a.year || b.quarter - a.quarter)
     .slice(0, meta && meta.quant ? 4 : 40);
   let latest = null;
@@ -95,7 +104,7 @@ async function refreshFund(cik) {
     const have = await db.one('SELECT count(*)::int AS n FROM fund_holdings WHERE cik = $1 AND period = $2', [cik, period]);
     let res;
     if (!have.n || d === sorted[0] || d === sorted[1]) {
-      const rows = await fmp.institutionalExtract(cik, d.year, d.quarter);
+      const rows = await fmp.institutionalExtract(d.filer, d.year, d.quarter);
       res = await store.saveFundQuarter(cik, period, rows);
     }
     if (d === sorted[0]) latest = { period, ...(res || {}) };
