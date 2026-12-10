@@ -237,6 +237,11 @@ async function probeTipranks() {
   return job('tipranks-test', () => require('./tipranksProbe').maybeRunTipranksProbe());
 }
 
+// Eenmalige test: koersdoelen uit openbare MAR-lijsten van banken (resultaat in probe_results).
+async function probeBanks() {
+  return job('banken-test', () => require('./bankProbe').maybeRunBankProbe());
+}
+
 async function refreshSiteTexts() {
   return job('sitetexts', () => require('./siteTexts').refreshSiteTexts());
 }
@@ -289,6 +294,7 @@ function startScheduler() {
   setTimeout(refreshCoverage, 3 * min);
   setInterval(refreshCoverage, 7 * 24 * 60 * min);
   setTimeout(probeTipranks, 90 * 1000);
+  setTimeout(probeBanks, 2 * min);
   setInterval(refreshRadar, 60 * min);
   setTimeout(refreshMomentum, 10 * 1000);
   setInterval(refreshMomentum, 15 * min);
