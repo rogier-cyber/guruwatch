@@ -1498,9 +1498,11 @@ router.get('/status/dekking', wrap(async (req, res) => {
 router.get('/finnhub', wrap(async (req, res) => {
   const fh = require('../lib/finnhub');
   const symbol = fh.SYMBOLS.includes(String(req.query.symbol || '').toUpperCase()) ? String(req.query.symbol).toUpperCase() : 'TSLA';
-  if (!fh.key()) return res.render('finnhub', { title: 'Finnhub-proef', symbol, symbols: fh.SYMBOLS, data: null });
+  if (!fh.key()) return res.render('finnhub', { title: 'Finnhub-proef', symbol, symbols: fh.SYMBOLS, data: null, M: null });
   const data = await fh.fetchAll(symbol, { fresh: req.query.vers === '1' });
-  res.render('finnhub', { title: `Finnhub-proef · ${symbol}`, symbol, symbols: fh.SYMBOLS, data });
+  let M = null;
+  try { M = require('../lib/finnhubStock').build(data.data, symbol); } catch (err) { M = null; }
+  res.render('finnhub', { title: `Finnhub-proef · ${symbol}`, symbol, symbols: fh.SYMBOLS, data, M, fc: require('../lib/fhCharts') });
 }));
 
 // Proef: aandeelpagina in Guruwatch-stijl met alleen Finnhub-data.
