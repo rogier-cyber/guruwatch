@@ -28,13 +28,30 @@ async function get(url, asText = true) {
 const strip = (html) => html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ')
   .replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 
-// Eén regel uit de Deutsche Bank-lijst: bedrijf ISIN analist rating datum doel ... slotkoers.
+// Eén regel uit de Deutsche Bank-lijst:
+// bedrijf ISIN analist rating ratingdatum koersdoel doeldatum slotkoers valuta.
+// Het koersdoel staat zonder valuta; de valuta staat achter de slotkoers.
+const ROW_TAIL_RE = /(\d{1,2}-[A-Za-z]{3}-\d{2,4})\s+([\d.,]+)\s+(\d{1,2}-[A-Za-z]{3}-\d{2,4})\s+([\d.,]+)\s+([A-Z]{3})\b/;
+const num = (v) => {
+  if (v == null) return null;
+  const n = Number(String(v).replace(/,/g, ''));
+  return Number.isFinite(n) ? n : null;
+};
 function parseDbLine(line) {
   const isin = line.match(ISIN_RE);
   if (!isin) return null;
   const company = line.slice(0, isin.index).trim();
   const rest = line.slice(isin.index + isin[0].length).trim();
   const rating = rest.match(RATING_RE);
+  const tail = rest.match(ROW_TAIL_RE);
+  if (tail) {
+    return {
+      company, isin: isin[1],
+      analyst: rating && rating.index < tail.index ? rest.slice(0, rating.index).trim() : null,
+      rating: rating && rating.index < tail.index ? rating[1] : null,
+      ratingDate: tail[1], target: num(tail[2]), targetDate: tail[3], close: num(tail[4]), ccy: tail[5],
+    };
+  }
   const dates = [...rest.matchAll(DATE_RE)].map((m) => m[1]);
   const amounts = [...rest.matchAll(AMOUNT_RE)].map((m) => ({ value: m[1], ccy: m[2] }));
   return {
@@ -42,8 +59,20 @@ function parseDbLine(line) {
     analyst: rating ? rest.slice(0, rating.index).trim() : null,
     rating: rating ? rating[1] : null,
     ratingDate: dates[0] || null, targetDate: dates[1] || null,
-    target: amounts[0] || null, close: amounts[1] || null,
+    target: null, close: amounts[0] ? num(amounts[0].value) : null, ccy: amounts[0] ? amounts[0].ccy : null,
   };
+}
+
+// Hele PDF ophalen en alle regels teruggeven (ook gebruikt door de bronnentelling).
+async function fetchDeutscheRows() {
+  const r = await get(DB_PDF, false);
+  if (r.status !== 200) throw new Error(`Deutsche Bank-PDF: HTTP ${r.status}`);
+  const { PDFParse } = require('pdf-parse');
+  const parser = new PDFParse({ data: r.body });
+  const res = await parser.getText();
+  await parser.destroy();
+  const lines = res.text.split('\n').map((l) => l.trim()).filter(Boolean);
+  return { pages: res.total, lines, rows: lines.map(parseDbLine).filter(Boolean) };
 }
 
 async function probeDeutschePdf() {
@@ -159,4 +188,4 @@ async function maybeRunBankProbe() {
   return runBankProbe();
 }
 
-module.exports = { runBankProbe, maybeRunBankProbe, parseDbLine };
+module.exports = { runBankProbe, maybeRunBankProbe, parseDbLine, fetchDeutscheRows, get, strip, UA };

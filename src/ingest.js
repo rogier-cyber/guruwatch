@@ -242,6 +242,11 @@ async function probeBanks() {
   return job('banken-test', () => require('./bankProbe').maybeRunBankProbe());
 }
 
+// Eenmalige telling: hoeveel Euronext- en Nasdaq 100-namen hebben openbare bankadviezen.
+async function countSources() {
+  return job('bronnen-telling', () => require('./sourceCount').maybeRunSourceCount());
+}
+
 async function refreshSiteTexts() {
   return job('sitetexts', () => require('./siteTexts').refreshSiteTexts());
 }
@@ -295,6 +300,7 @@ function startScheduler() {
   setInterval(refreshCoverage, 7 * 24 * 60 * min);
   setTimeout(probeTipranks, 90 * 1000);
   setTimeout(probeBanks, 2 * min);
+  setTimeout(countSources, 4 * min);
   setInterval(refreshRadar, 60 * min);
   setTimeout(refreshMomentum, 10 * 1000);
   setInterval(refreshMomentum, 15 * min);
