@@ -19,38 +19,72 @@
   };
   const stateTag = { ok: ['pos', 'data'], leeg: ['', 'leeg'], fout: ['neg', 'fout'], 'geen toegang': ['neg', 'geen toegang'] };
   const fmtSpan = (r) => r.span && r.span.min ? (r.span.min === r.span.max ? r.span.min : r.span.min + ' t/m ' + r.span.max) : '';
+  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
   const kb = (b) => b >= 1024 ? nf.format(b / 1024) + ' kB' : b + ' B';
 %>
+<%- include('partials/fh-chart-css') %>
 <style>
-  .fh-tickers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .fh-tickers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   .fh-tickers a { padding: 6px 13px; border-radius: 999px; background: rgba(255,255,255,.12); color: #fff; font-weight: 650; text-decoration: none; font-size: 13.5px; }
   .fh-tickers a.on { background: #fff; color: var(--navy, #14213d); }
-  .fh-group { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 800; margin: 34px 0 12px; }
-  .fh-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 12.5px; color: var(--muted); }
-  .fh-meta code { font-size: 12px; background: var(--line-2); padding: 1px 6px; border-radius: 6px; }
-  .fh-kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 18px; margin: 0; }
-  .fh-kv div { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line-2); padding: 5px 0; font-size: 13.5px; min-width: 0; }
-  .fh-kv dt { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .fh-kv dd { margin: 0; font-weight: 650; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-  .fh-kv.scroll { max-height: 340px; overflow-y: auto; padding-right: 6px; }
-  .fh-sub { font-size: 15px; font-weight: 750; margin: 20px 0 8px; }
-  .fh-raw summary { cursor: pointer; font-weight: 650; color: var(--accent); margin-top: 16px; font-size: 13.5px; }
+  .fh-cta { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; padding: 9px 16px; border-radius: 999px; background: var(--red); color: #fff !important; font-weight: 750; text-decoration: none; font-size: 14px; }
+  .fh-nav { position: sticky; top: 64px; z-index: 5; display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px; margin: 4px 0 8px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); scrollbar-width: none; }
+  .fh-nav a { flex: none; padding: 6px 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-weight: 650; font-size: 13px; color: var(--text); text-decoration: none; }
+  .fh-nav a b { color: var(--muted); font-weight: 650; margin-left: 4px; }
+  .fh-lead { font-size: 15.5px; max-width: 68ch; line-height: 1.6; color: var(--muted); margin: 6px 0 0; }
+  .fh-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 16px; }
+  .fh-tile { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); text-decoration: none; color: var(--text); min-width: 0; transition: border-color .12s, transform .12s; }
+  .fh-tile:hover { border-color: var(--navy); transform: translateY(-1px); }
+  .fh-tile .fh-tt { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .fh-tile strong { font-size: 14.5px; font-weight: 750; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fh-tile em { font-style: normal; font-size: 12.5px; color: var(--muted); }
+  .fh-st { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--pos); }
+  .fh-st.leeg { background: #cbd5e1; } .fh-st.fout, .fh-st.geen { background: var(--neg); }
+  .fh-gh { margin: 44px 0 14px; padding: 22px 24px; border-radius: var(--radius); border: 1px solid var(--line); scroll-margin-top: 120px; }
+  .fh-gh h2 { font-size: 28px; font-weight: 800; letter-spacing: -.02em; margin: 0; }
+  .fh-gh p { margin: 6px 0 0; color: var(--muted); font-size: 14.5px; max-width: 68ch; }
+  .fh-card { scroll-margin-top: 120px; }
+  .fh-card .card-h h3 { font-size: 19px; font-weight: 800; letter-spacing: -.01em; margin: 0; }
+  .fh-card .card-h .ds { display: block; font-size: 12.5px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+  .fh-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .fh-meta span, .fh-meta code { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--line-2); color: var(--muted); font-weight: 600; }
+  .fh-meta code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); }
+  .fh-kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin: 16px 0 0; }
+  .fh-kv div { padding: 10px 12px; border-radius: 12px; background: var(--line-2); min-width: 0; }
+  .fh-kv dt { font-size: 12px; color: var(--muted); font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fh-kv dd { margin: 2px 0 0; font-weight: 750; font-size: 15px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .fh-kv.scroll { max-height: 380px; overflow-y: auto; padding-right: 6px; }
+  .fh-sub { font-size: 15px; font-weight: 750; margin: 22px 0 8px; }
+  .fh-more summary, .fh-raw summary { cursor: pointer; font-weight: 700; color: var(--accent); margin-top: 12px; font-size: 13.5px; list-style: none; }
+  .fh-more summary::before, .fh-raw summary::before { content: "▸ "; } .fh-more[open] summary::before, .fh-raw[open] summary::before { content: "▾ "; }
   .fh-raw pre { max-height: 420px; overflow: auto; background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 12px; font-size: 12px; line-height: 1.45; margin-top: 8px; }
-  .fh-msg { border-radius: 12px; padding: 14px 16px; font-size: 14px; }
+  .fh-msg { border-radius: 12px; padding: 14px 16px; font-size: 14px; margin: 14px 0 0; }
   .fh-msg.leeg { background: var(--line-2); color: var(--muted); }
   .fh-msg.fout { background: var(--neg-soft); color: var(--neg); }
-  .fh-spark { width: 100%; height: 120px; display: block; margin-top: 6px; }
-  .fh-sum td:first-child { font-weight: 650; }
-  .fh-sum a { color: inherit; }
-  .fh-logo { width: 44px; height: 44px; border-radius: 10px; object-fit: contain; background: #fff; border: 1px solid var(--line); }
+  .fh-spark { width: 100%; height: 140px; display: block; margin-top: 6px; }
+  .fh-logo { width: 52px; height: 52px; border-radius: 12px; object-fit: contain; background: #fff; border: 1px solid var(--line); }
+  .fh-tbl td:first-child { font-weight: 650; }
+  .fh-reco { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; align-items: start; margin-top: 14px; }
+  .fh-rc td { padding: 7px 6px; }
+  .fh-rc td:first-child { white-space: nowrap; }
+  .fh-rc .rbar, .fh-reco > div > .rbar { width: 100%; display: flex; }
+  .fh-reco > div > .rbar { margin-bottom: 16px; }
+  .fh-tile strong { border: 0; padding: 0; }
+  .fh-tile strong::before, .fh-tile strong::after { content: none; }
+  .fh-n { display: inline-block; min-width: 30px; padding: 2px 8px; border-radius: 999px; text-align: center; font-weight: 750; font-size: 13px; }
+  .fh-n.sb { background: color-mix(in srgb, #047857 16%, transparent); color: #047857; } .fh-n.b { background: color-mix(in srgb, #34d399 22%, transparent); color: #047857; }
+  .fh-n.h { background: color-mix(in srgb, #94a3b8 22%, transparent); color: #475569; } .fh-n.s { background: color-mix(in srgb, #f87171 20%, transparent); color: #b91c1c; } .fh-n.ss { background: color-mix(in srgb, #b91c1c 16%, transparent); color: #b91c1c; }
+  .fh-n.z { background: none; color: var(--muted); font-weight: 600; }
+  .fh-rc .fh-rb { min-width: 90px; }
+  @media (max-width: 860px) { .fh-nav { top: 0; } .fh-reco { grid-template-columns: 1fr; } .fh-gh h2 { font-size: 23px; } .fh-gh { padding: 18px; } .fh-rc .fh-rb { display: none; } }
 </style>
 
 <section class="hero hero-sm">
   <div class="hero-in">
     <div>
       <h1>Finnhub-proef <b><%= symbol %></b></h1>
-      <p>Alles wat het proefabonnement van Finnhub teruggeeft, per dataset. Bedoeld om te vergelijken met FMP. Tijdelijke pagina, niet gelinkt en niet in Google.</p>
-      <p style="margin:0 0 12px"><a href="/finnhub/aandeel/<%= encodeURIComponent(symbol) %>" style="color:#fff;font-weight:750;text-decoration:underline">Bekijk als aandeelpagina →</a></p>
+      <p>Alles wat het proefabonnement van Finnhub teruggeeft, per dataset, om te vergelijken met FMP. Tijdelijke pagina, niet gelinkt en niet in Google.</p>
+      <a class="fh-cta" href="/finnhub/aandeel/<%= encodeURIComponent(symbol) %>">Bekijk als aandeelpagina →</a>
       <div class="fh-tickers"><% symbols.forEach(function (s) { %><a href="/finnhub?symbol=<%= encodeURIComponent(s) %>" class="<%= s === symbol ? 'on' : '' %>"><%= s %></a><% }) %></div>
     </div>
   </div>
@@ -67,81 +101,115 @@
   const oldest = ok.filter(function (r) { return r.span && r.span.min; }).sort(function (a, b) { return a.span.min < b.span.min ? -1 : 1; })[0];
   const furthest = ok.filter(function (r) { return r.forward; }).sort(function (a, b) { return a.forward > b.forward ? -1 : 1; })[0];
   const groups = [...new Set(R.map(function (r) { return r.group; }))];
+  const slug = function (g) { return 'g-' + g.toLowerCase().replace(/[^a-z]+/g, '-'); };
+  const GT = { 'Bedrijf': ['tint-blue', 'Profiel, bestuur, sector en vergelijkbare bedrijven.'], 'Fundamentele cijfers': ['tint-amber', 'Jaar- en kwartaalcijfers, kengetallen, segmenten en dividend.'], 'Eigendom en insiders': ['tint-slate', 'Grootaandeelhouders, fondsen en transacties van bestuurders.'], 'Nieuws en documenten': ['tint-blue', 'Nieuws, persberichten en officiële documenten.'], 'Analisten': ['tint-violet', 'Adviezen, koersdoelen, up- en downgrades en winstverwachtingen.'], 'Koers': ['tint-slate', 'Actuele koers, koershistorie, splitsingen en realtime trades.'], 'Extra (meerprijs)': ['tint-amber', 'Onderdelen die bij Finnhub extra kosten.'] };
+  const dot = function (st) { return st === 'ok' ? '' : st === 'leeg' ? 'leeg' : 'fout'; };
+  const SHOW = 8;
+  const table = function (t, rows, first) {
+    let h = '<div class="tbl-wrap' + (first ? ' first' : '') + '" style="margin-top:10px"><table class="tbl fh-tbl small"><thead><tr>';
+    (t.cols || []).forEach(function (c) { const num = rows.some(function (row) { return /(^| )r( |$)/.test(cellTxt(c, row[c]).cls || ''); }); h += '<th class="' + (num ? 'r' : '') + '">' + esc(c) + '</th>'; });
+    h += '</tr></thead><tbody>';
+    rows.forEach(function (row) { h += '<tr>'; (t.cols || []).forEach(function (c) { const x = cellTxt(c, row[c]); h += '<td class="' + (x.cls || '') + '" title="' + esc(x.title || '') + '">' + (x.url ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener nofollow">open</a>' : esc(x.t)) + '</td>'; }); h += '</tr>'; });
+    return h + '</tbody></table></div>';
+  };
 %>
 <div class="stats">
-  <div class="stat"><span>Endpoints met data</span><strong class="pos"><%= ok.length %> / <%= R.length %></strong></div>
+  <div class="stat"><span>Datasets met data</span><strong class="pos"><%= ok.length %> / <%= R.length %></strong></div>
   <div class="stat"><span>Leeg</span><strong><%= R.filter(function (r) { return r.state === 'leeg'; }).length %></strong></div>
   <div class="stat"><span>Fout of geen toegang</span><strong class="neg"><%= R.filter(function (r) { return r.state === 'fout' || r.state === 'geen toegang'; }).length %></strong></div>
   <div class="stat"><span>Langste historie</span><strong><%= oldest ? oldest.span.min.slice(0, 4) : '–' %></strong><em class="muted"><%= oldest ? oldest.title : '' %></em></div>
   <div class="stat"><span>Verst vooruit</span><strong><%= furthest ? furthest.forward.slice(0, 4) : '–' %></strong><em class="muted"><%= furthest ? furthest.title : '' %></em></div>
 </div>
 
-<section class="card tint-blue">
-  <div class="card-h"><h2>Samenvatting</h2><span class="small muted">Opgehaald <%= fmt.dateTime(data.fetchedAt) %> · 15 min bewaard · <a href="/finnhub?symbol=<%= encodeURIComponent(symbol) %>&vers=1">opnieuw ophalen</a></span></div>
-  <div class="tbl-wrap"><table class="tbl fh-sum"><thead><tr><th>Dataset</th><th>Uit aanbod</th><th>Status</th><th class="r">Regels</th><th>Historie</th><th class="r">Jaren terug</th><th>Vooruit tot</th><th class="r">Tijd</th></tr></thead><tbody>
-  <% R.forEach(function (r) { const tg = stateTag[r.state]; %>
-    <tr><td><a href="#fh-<%= r.id %>"><%= r.title %></a></td><td class="small muted"><%= r.dataset %></td>
-    <td><span class="tag <%= tg[0] %>" title="<%= r.error || '' %>"><%= tg[1] %></span></td>
-    <td class="r"><%= r.state === 'ok' ? nf.format(r.rows) : '' %></td>
-    <td class="small"><%= fmtSpan(r) %></td>
-    <td class="r"><%= r.yearsBack != null ? nf.format(Math.round(r.yearsBack * 10) / 10) : '' %></td>
-    <td class="small"><%= r.forward || '' %></td>
-    <td class="r small muted"><%= r.ms %> ms</td></tr>
+<% if (M && (M.counts || M.recoMonths.length > 1)) { const last = M.recoMonths.slice().reverse().slice(0, 12); const n = function (v, c) { return '<span class="fh-n ' + (v ? c : 'z') + '">' + (v || 0) + '</span>'; }; %>
+<section class="card tint-violet fh-card">
+  <div class="card-h"><div><h3>Adviezen van analisten per maand</h3><span class="ds">Recommendation trends · <%= M.counts ? M.counts.total + ' analisten in ' + fmt.date(M.recoPeriod) : '' %></span></div><% if (M.counts) { %><strong class="vt-<%= M.verdict.cls %>"><%= M.verdict.label %></strong><% } %></div>
+  <div class="fh-reco">
+    <div>
+      <% if (M.counts) { %><%- charts.ratingBar(M.counts, { height: 14 }) %><% } %>
+      <%- charts.both.ratingColumns(M.recoMonths, { width: 560, height: 260 }) %>
+      <p class="small rb-legend"><i class="rb-sb"></i>Sterk kopen <i class="rb-b"></i>Kopen <i class="rb-h"></i>Houden <i class="rb-s"></i>Verkopen <i class="rb-ss"></i>Sterk verkopen</p>
+    </div>
+    <div class="tbl-wrap"><table class="tbl fh-rc small"><thead><tr><th>Maand</th><th class="r" title="Sterk kopen">S. kopen</th><th class="r">Kopen</th><th class="r">Houden</th><th class="r">Verkopen</th><th class="r" title="Sterk verkopen">S. verk.</th><th class="fh-rb"></th></tr></thead><tbody>
+      <% last.forEach(function (m) { const c = m.ratings; %><tr><td class="strong"><%= fmt.date(m.month + '-01').replace(/^1 /, '') %></td><td class="r"><%- n(c.strong_buy, 'sb') %></td><td class="r"><%- n(c.buy, 'b') %></td><td class="r"><%- n(c.hold, 'h') %></td><td class="r"><%- n(c.sell, 's') %></td><td class="r"><%- n(c.strong_sell, 'ss') %></td><td class="fh-rb"><%- charts.ratingBar(c, { height: 8 }) %></td></tr><% }) %>
+    </tbody></table></div>
+  </div>
+  <% if (M.target) { %>
+  <p class="fh-sub">Koersdoel (consensus van <%= M.target.n %> analisten)</p>
+  <%- fc.both.targetRange(M.target, M.price, { fmt: function (v) { return M.f.price(v).replace(/,\d\d$/, ''); } }) %>
+  <% } %>
+</section>
+<% } %>
+
+<section class="card fh-card">
+  <div class="card-h"><div><h3>Alle datasets in één oogopslag</h3><span class="ds">Opgehaald <%= fmt.dateTime(data.fetchedAt) %> · 15 minuten bewaard · <a href="/finnhub?symbol=<%= encodeURIComponent(symbol) %>&vers=1">opnieuw ophalen</a></span></div></div>
+  <div class="fh-tiles">
+  <% R.forEach(function (r) { %>
+    <a class="fh-tile" href="#fh-<%= r.id %>"><span class="fh-tt"><strong><%= r.title %></strong><i class="fh-st <%= dot(r.state) %>" title="<%= stateTag[r.state][1] %>"></i></span>
+    <em><%= r.state === 'ok' ? nf.format(r.rows) + ' regels' + (fmtSpan(r) ? ' · ' + fmtSpan(r) : '') : stateTag[r.state][1] %></em></a>
   <% }) %>
-  </tbody></table></div>
-  <p class="small muted">Historie is de oudste en nieuwste datum die in het antwoord voorkomt. Status "geen toegang" betekent dat Finnhub het endpoint voor dit account blokkeert.</p>
+  </div>
+  <p class="small muted" style="margin-top:14px">Groen is data, grijs is leeg, rood is fout of geen toegang voor dit account.</p>
 </section>
 
-<% groups.forEach(function (g) { %>
-<h2 class="fh-group"><%= g %></h2>
+<nav class="fh-nav"><% groups.forEach(function (g) { %><a href="#<%= slug(g) %>"><%= g %><b><%= R.filter(function (r) { return r.group === g; }).length %></b></a><% }) %></nav>
+
+<% groups.forEach(function (g) { const gt = GT[g] || ['tint-slate', '']; %>
+<header class="fh-gh <%= gt[0] %>" id="<%= slug(g) %>"><h2 class="page-title"><%= g %></h2><% if (gt[1]) { %><p><%= gt[1] %></p><% } %></header>
 <% R.filter(function (r) { return r.group === g; }).forEach(function (r) { const v = r.view; %>
-<section class="card" id="fh-<%= r.id %>">
-  <div class="card-h"><h2><%= r.title %></h2><span class="tag <%= stateTag[r.state][0] %>"><%= stateTag[r.state][1] %></span></div>
+<section class="card fh-card" id="fh-<%= r.id %>">
+  <div class="card-h"><div><h3><%= r.title %></h3><span class="ds"><%= r.dataset %></span></div><span class="tag <%= stateTag[r.state][0] %>"><%= stateTag[r.state][1] %></span></div>
   <div class="fh-meta">
     <% if (r.path) { %><code>/<%= r.path %></code><% } else { %><code>wss://ws.finnhub.io</code><% } %>
-    <% if (r.params) { %><span><%= Object.entries(r.params).map(function (e) { return e[0] + '=' + e[1]; }).join(' · ') %></span><% } %>
-    <span>HTTP <%= r.status || '–' %> · <%= r.ms %> ms · <%= kb(r.bytes || 0) %></span>
-    <% if (r.state === 'ok') { %><span><%= nf.format(r.rows) %> regels<%= fmtSpan(r) ? ' · ' + fmtSpan(r) : '' %></span><% } %>
+    <% if (r.state === 'ok') { %><span><%= nf.format(r.rows) %> regels</span><% if (fmtSpan(r)) { %><span><%= fmtSpan(r) %></span><% } %><% } %>
+    <span><%= r.ms %> ms · <%= kb(r.bytes || 0) %></span>
   </div>
 
   <% if (r.state === 'fout' || r.state === 'geen toegang') { %>
-    <p class="fh-msg fout" style="margin-top:14px"><strong><%= r.state === 'geen toegang' ? 'Geen toegang' : 'Fout' %>:</strong> <%= r.error %></p>
+    <p class="fh-msg fout"><strong><%= r.state === 'geen toegang' ? 'Geen toegang' : 'Fout' %>:</strong> <%= r.error %></p>
   <% } else if (r.state === 'leeg') { %>
-    <p class="fh-msg leeg" style="margin-top:14px">Finnhub gaf een leeg antwoord voor <%= symbol %>.<%= r.id === 'ws' ? ' Buiten Amerikaanse handelsuren of bij niet-VS tickers komen er geen trades binnen.' : '' %></p>
+    <p class="fh-msg leeg">Finnhub gaf een leeg antwoord voor <%= symbol %>.<%= r.id === 'ws' ? ' Buiten Amerikaanse handelsuren of bij niet-VS tickers komen er geen trades binnen.' : '' %></p>
   <% } else if (v) { %>
     <% if (r.id === 'profile2' && r.view.kv.find(function (x) { return x[0] === 'logo' && x[1]; })) { %>
-      <p style="margin:14px 0 0"><img class="fh-logo" src="<%= r.view.kv.find(function (x) { return x[0] === 'logo'; })[1] %>" alt="" loading="lazy"></p>
+      <p style="margin:16px 0 0"><img class="fh-logo" src="<%= r.view.kv.find(function (x) { return x[0] === 'logo'; })[1] %>" alt="" loading="lazy"></p>
     <% } %>
-    <% if (v.note) { %><p class="fh-msg leeg" style="margin-top:14px"><%= v.note %></p><% } %>
+    <% if (v.note) { %><p class="fh-msg leeg"><%= v.note %></p><% } %>
     <% if (v.tiles.length) { %>
       <div class="stats" style="margin-top:14px"><% v.tiles.forEach(function (t) { const c = cellTxt(t[0] === 'Tijd' ? 't' : /^Beurswaarde/.test(t[0]) ? 'marketCapitalization' : '', t[1]); %><div class="stat"><span><%= t[0] %></span><strong class="<%= (c.cls || '').replace('r', '') %>"><%= c.t %></strong></div><% }) %></div>
     <% } %>
-    <% if (v.spark && v.spark.length > 2) {
+    <% if (r.id === 'candle' && M && M.prices.length > 2) { %>
+      <p class="fh-sub">Koers, laatste 5 jaar</p>
+      <%- fc.both.priceLine(M.prices, { fmt: function (x) { return M.f.price(x).replace(/,\d\d$/, ''); } }) %>
+    <% } else if (v.spark && v.spark.length > 2) {
       const pts = v.spark; const xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
       const x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
       const d = pts.map(function (p, i) { return (i ? 'L' : 'M') + ((p[0] - x0) / (x1 - x0 || 1) * 1000).toFixed(1) + ' ' + (110 - (p[1] - y0) / (y1 - y0 || 1) * 100).toFixed(1); }).join(' ');
     %>
       <p class="fh-sub">Slotkoers <%= new Date(x0 * 1000).getUTCFullYear() %> tot nu</p>
       <svg class="fh-spark" viewBox="0 0 1000 120" preserveAspectRatio="none"><path d="<%= d %>" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
-      <p class="small muted"><%= nf.format(y0) %> laagste · <%= nf.format(y1) %> hoogste (weekslot)</p>
+    <% } %>
+    <% if (r.id === 'pt_hist' && M && M.targetHist.length) { %>
+      <p class="fh-sub">Gemiddeld koersdoel met band laag–hoog, en de koers</p>
+      <%- fc.both.targetChart(M.targetHist, M.prices, { fmt: function (x) { return M.f.price(x).replace(/,\d\d$/, ''); } }) %>
+      <p class="fh-tleg"><b class="ln" style="background:var(--navy)"></b>Gemiddeld koersdoel<b class="band"></b>Laagste tot hoogste doel<b class="ln" style="background:var(--red)"></b>Koers</p>
     <% } %>
     <% if (v.chips.length) { %>
       <div class="chips" style="margin-top:14px"><% v.chips.slice(0, 80).forEach(function (c) { %><span class="chip"><%= c %></span><% }) %></div>
     <% } %>
     <% if (v.kv.length) { %>
       <% if (r.id === 'metric') { %><p class="fh-sub">Alle <%= v.kv.length %> kengetallen</p><% } %>
-      <dl class="fh-kv<%= v.kv.length > 40 ? ' scroll' : '' %>" style="margin-top:14px"><% v.kv.forEach(function (e) { const c = cellTxt(e[0], e[1]); %><div><dt title="<%= e[0] %>"><%= e[0] %></dt><dd class="<%= (c.cls || '').replace('r', '') %>"><% if (c.url) { %><a href="<%= c.url %>" target="_blank" rel="noopener nofollow">link</a><% } else { %><%= c.t %><% } %></dd></div><% }) %></dl>
+      <dl class="fh-kv<%= v.kv.length > 24 ? ' scroll' : '' %>"><% v.kv.forEach(function (e) { const c = cellTxt(e[0], e[1]); %><div><dt title="<%= e[0] %>"><%= e[0] %></dt><dd class="<%= (c.cls || '').replace('r', '') %>"><% if (c.url) { %><a href="<%= c.url %>" target="_blank" rel="noopener nofollow">link</a><% } else { %><%= c.t %><% } %></dd></div><% }) %></dl>
     <% } %>
     <% v.tables.forEach(function (t) { %>
-      <% if (t.title) { %><p class="fh-sub"><%= t.title %><% if (t.rows && t.total > t.rows.length) { %> <span class="small muted">(eerste <%= t.rows.length %> van <%= nf.format(t.total) %>)</span><% } %></p><% } %>
+      <% if (t.title) { %><p class="fh-sub"><%= t.title %></p><% } %>
       <% if (t.kvRows) { %>
-        <dl class="fh-kv<%= t.kvRows.length > 40 ? ' scroll' : '' %>"><% t.kvRows.forEach(function (e) { const c = cellTxt(e[0], e[1]); %><div><dt title="<%= e[0] %>"><%= e[0] %></dt><dd><%= c.url ? c.url : c.t %></dd></div><% }) %></dl>
-      <% } else { %>
-        <% if (!t.title && t.total > t.rows.length) { %><p class="small muted" style="margin-top:12px">Eerste <%= t.rows.length %> van <%= nf.format(t.total) %> regels.</p><% } %>
-        <div class="tbl-wrap" style="margin-top:10px"><table class="tbl tbl-tight small"><thead><tr><% (t.cols || []).forEach(function (c) { %><th><%= c %></th><% }) %></tr></thead><tbody>
-        <% (t.rows || []).forEach(function (row) { %><tr><% (t.cols || []).forEach(function (c) { const x = cellTxt(c, row[c]); %><td class="<%= x.cls || '' %>" title="<%= x.title || '' %>"><% if (x.url) { %><a href="<%= x.url %>" target="_blank" rel="noopener nofollow">open</a><% } else { %><%= x.t %><% } %></td><% }) %></tr><% }) %>
-        </tbody></table></div>
-        <% if (t.hiddenCols || (t.nested && t.nested.length)) { %><p class="small muted">Niet in de tabel<%= t.hiddenCols ? ': ' + t.hiddenCols + ' extra kolommen' : '' %><%= t.nested && t.nested.length ? (t.hiddenCols ? ', ' : ': ') + 'geneste velden ' + t.nested.join(', ') : '' %>. Zie de ruwe JSON.</p><% } %>
+        <dl class="fh-kv<%= t.kvRows.length > 24 ? ' scroll' : '' %>"><% t.kvRows.forEach(function (e) { const c = cellTxt(e[0], e[1]); %><div><dt title="<%= e[0] %>"><%= e[0] %></dt><dd><%= c.url ? c.url : c.t %></dd></div><% }) %></dl>
+      <% } else { const rows = t.rows || []; %>
+        <% if (rows.length > SHOW) { %>
+          <%- table(t, rows.slice(0, SHOW), false) %>
+          <details class="fh-more"><summary>Toon nog <%= rows.length - SHOW %> regels<%= t.total > rows.length ? ' (van ' + nf.format(t.total) + ' in totaal)' : '' %></summary><%- table(t, rows.slice(SHOW), false) %></details>
+        <% } else { %><%- table(t, rows, false) %><% } %>
+        <% if (t.hiddenCols || (t.nested && t.nested.length)) { %><p class="small muted" style="margin-top:8px">Niet in de tabel<%= t.hiddenCols ? ': ' + t.hiddenCols + ' extra kolommen' : '' %><%= t.nested && t.nested.length ? (t.hiddenCols ? ', ' : ': ') + 'geneste velden ' + t.nested.join(', ') : '' %>. Zie de ruwe JSON.</p><% } %>
       <% } %>
     <% }) %>
   <% } %>
