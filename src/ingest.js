@@ -247,6 +247,11 @@ async function probeFinnhubSymbols() {
   return job('finnhub-symbolen', () => require('./finnhubSymbolsProbe').maybeRunFinnhubSymbolsProbe());
 }
 
+// Eenmalige test: Finnhub-koersen en trades na Amerikaanse beurstijd (resultaat in probe_results).
+async function probeFinnhubExtHours() {
+  return job('finnhub-nabeurs', () => require('./finnhubExtHoursProbe').maybeRunExtHoursProbe());
+}
+
 async function refreshSiteTexts() {
   return job('sitetexts', () => require('./siteTexts').refreshSiteTexts());
 }
@@ -301,6 +306,7 @@ function startScheduler() {
   setTimeout(probeTipranks, 90 * 1000);
   setTimeout(probeBanks, 2 * min);
   setTimeout(probeFinnhubSymbols, 60 * 1000);
+  setTimeout(probeFinnhubExtHours, 45 * 1000);
   setInterval(refreshRadar, 60 * min);
   setTimeout(refreshMomentum, 10 * 1000);
   setInterval(refreshMomentum, 15 * min);

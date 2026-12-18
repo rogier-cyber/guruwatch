@@ -338,4 +338,4 @@ async function fetchAll(symbol, { fresh = false } = {}) {
   return out;
 }
 
-module.exports = { SYMBOLS, key, call, catalog, fetchAll, analyse, view, scanDates, isEmpty, mainArray };
+module.exports = { SYMBOLS, key, call, wsProbe, catalog, fetchAll, analyse, view, scanDates, isEmpty, mainArray };
