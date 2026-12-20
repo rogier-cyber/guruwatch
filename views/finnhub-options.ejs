@@ -1,0 +1,86 @@
+<%- include('partials/head') %>
+<%
+  const num = (v, d = 2) => (v == null || v === '' || Number.isNaN(Number(v))) ? '–' : Number(v).toLocaleString('nl-NL', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const int = (v) => (v == null || v === '' || Number.isNaN(Number(v))) ? '–' : Math.round(Number(v)).toLocaleString('nl-NL');
+  const pick = (c, keys) => { if (!c) return null; for (const k of keys) if (c[k] != null && c[k] !== '') return c[k]; return null; };
+  const ageTxt = (ms) => { if (ms == null) return ''; const m = Math.round((Date.now() - ms) / 60000); if (m < 90) return m + ' min geleden'; const h = Math.round(m / 60); if (h < 48) return h + ' uur geleden'; return Math.round(h / 24) + ' dagen geleden'; };
+  const fmtT = (ms) => ms ? new Date(ms).toLocaleString('nl-NL', { timeZone: 'Europe/Amsterdam', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–';
+  const top = sum.top || {};
+  const px = Number(pick(top, ['lastTradePrice', 'price', 'last'])) || null;
+  const byStrike = new Map();
+  if (exp) {
+    for (const c of exp.calls) { const k = Number(c.strike); byStrike.set(k, { ...(byStrike.get(k) || {}), call: c }); }
+    for (const p of exp.puts) { const k = Number(p.strike); byStrike.set(k, { ...(byStrike.get(k) || {}), put: p }); }
+  }
+  const rows = [...byStrike.entries()].sort((a, b) => a[0] - b[0]);
+  const newest = exp ? fo.newestTimes([...exp.calls, ...exp.puts]) : {};
+  const lastTrade = fo.ts(newest.lastTradeDateTime || newest.lastTradeDate);
+  const updated = fo.ts(newest.updatedAt || newest.lastUpdate || newest.timestamp);
+  const cols = [
+    ['Laatst', ['lastPrice', 'last', 'lastTradePrice'], 2], ['Bied', ['bid'], 2], ['Laat', ['ask'], 2],
+    ['Volume', ['volume'], -1], ['Open int.', ['openInterest'], -1], ['IV', ['impliedVolatility', 'iv'], 1], ['Delta', ['delta'], 3],
+  ];
+  const cell = (c, col) => { const v = pick(c, col[1]); if (col[2] === -1) return int(v); if (col[0] === 'IV' && v != null) return num(Number(v) > 3 ? v : v * 100, 1) + '%'; return num(v, col[2]); };
+%>
+<style>
+  .op-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+  .op-bar a { padding: 4px 11px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-weight: 650; font-size: 13px; color: var(--text); }
+  .op-bar a.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .op-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 8px 0 18px; }
+  .op-facts div { padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+  .op-facts span { display: block; font-size: 12px; color: var(--muted); font-weight: 650; }
+  .op-facts strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .op-facts em { display: block; font-style: normal; font-size: 12.5px; color: var(--muted); }
+  .op-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  table.op { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  table.op th, table.op td { padding: 6px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  table.op th { font-size: 11.5px; color: var(--muted); font-weight: 700; position: sticky; top: 0; background: var(--card); }
+  table.op td.k { text-align: center; font-weight: 800; background: color-mix(in srgb, var(--navy) 6%, var(--card)); }
+  table.op tr.atm td { background: color-mix(in srgb, var(--amber) 14%, var(--card)); }
+  table.op td.itm { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+  table.op .side { text-align: center; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--navy); }
+  .op-raw pre { max-height: 360px; overflow: auto; background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 12px; font-size: 12px; }
+  @media (max-width: 760px) { .op-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+<div>
+  <p class="small muted"><a href="/finnhub?symbol=<%= symbol %>">Finnhub-proef</a> · opties</p>
+  <h1 class="page-title">Optieketen <%= symbol %></h1>
+  <nav class="op-bar"><% symbols.forEach(function (s) { %><a href="/finnhub/opties/<%= s %>" class="<%= s === symbol ? 'on' : '' %>"><%= s %></a><% }) %></nav>
+
+  <% if (r.error) { %>
+    <div class="card"><p><strong>Finnhub gaf een fout:</strong> <%= r.error %> (HTTP <%= r.status %>)</p></div>
+  <% } else if (!E.length) { %>
+    <div class="card"><p>Geen expiraties gevonden in het antwoord. Velden bovenaan: <%= sum.topKeys.join(', ') || '–' %>.</p></div>
+  <% } else { %>
+    <div class="op-facts">
+      <div><span>Aandeel</span><strong><%= px ? num(px) : '–' %></strong><em><%= pick(top, ['lastTradeDate']) || '' %></em></div>
+      <div><span>Expiraties / contracten</span><strong><%= E.length %> / <%= int(sum.contracts) %></strong><em>in dit antwoord</em></div>
+      <div><span>Nieuwste transactie (deze expiratie)</span><strong><%= fmtT(lastTrade) %></strong><em><%= ageTxt(lastTrade) %> · ruwe tijd zonder zone, zie onderaan</em></div>
+      <div><span>Bijgewerkt door Finnhub</span><strong><%= fmtT(updated) %></strong><em><%= updated ? ageTxt(updated) : 'geen veld' %> · opgehaald <%= fmtT(Date.parse(r.fetchedAt)) %></em></div>
+    </div>
+
+    <h3>Expiratie</h3>
+    <nav class="op-bar"><% E.forEach(function (e) { %><a href="/finnhub/opties/<%= symbol %>?exp=<%= e.date %>" class="<%= exp && e.date === exp.date ? 'on' : '' %>"><%= e.date %></a><% }) %></nav>
+
+    <div class="op-wrap"><table class="op">
+      <thead>
+        <tr><th class="side" colspan="<%= cols.length %>">Calls</th><th></th><th class="side" colspan="<%= cols.length %>">Puts</th></tr>
+        <tr><% cols.forEach(function (c) { %><th><%= c[0] %></th><% }) %><th style="text-align:center">Strike</th><% cols.forEach(function (c) { %><th><%= c[0] %></th><% }) %></tr>
+      </thead>
+      <tbody>
+      <% let atmDone = false; rows.forEach(function (row) { const k = row[0]; const atm = px && !atmDone && k >= px; if (atm) atmDone = true; %>
+        <tr class="<%= atm ? 'atm' : '' %>">
+          <% cols.forEach(function (c) { %><td class="<%= px && k < px ? 'itm' : '' %>"><%= cell(row[1].call, c) %></td><% }) %>
+          <td class="k"><%= num(k) %></td>
+          <% cols.forEach(function (c) { %><td class="<%= px && k > px ? 'itm' : '' %>"><%= cell(row[1].put, c) %></td><% }) %>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table></div>
+  <% } %>
+
+  <details class="op-raw" style="margin-top:18px"><summary>Velden en voorbeeldcontract</summary>
+    <pre><%= JSON.stringify({ velden: sum.contractKeys, expiratieVelden: sum.expiryKeys, nieuwste: newest, voorbeeld: exp && (exp.calls[0] || exp.puts[0]) }, null, 2) %></pre>
+  </details>
+</div>
+<%- include('partials/foot') %>
