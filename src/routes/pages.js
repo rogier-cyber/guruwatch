@@ -1515,6 +1515,19 @@ router.get('/finnhub/aandeel/:symbol?', wrap(async (req, res) => {
   res.render('finnhub-stock', { title: `${M.name} (Finnhub-proef)`, M, fc: require('../lib/fhCharts'), symbols: fh.SYMBOLS, fetchedAt: all.fetchedAt });
 }));
 
+// Proef: Finnhub-optieketen per expiratie en strike, met tijdstempels om de vertraging te zien.
+router.get('/finnhub/opties/:symbol?', wrap(async (req, res) => {
+  const fh = require('../lib/finnhub');
+  const fo = require('../lib/finnhubOptions');
+  const symbol = fh.SYMBOLS.includes(String(req.params.symbol || '').toUpperCase()) ? String(req.params.symbol).toUpperCase() : 'AAPL';
+  if (!fh.key()) return res.redirect('/finnhub');
+  const r = await fo.fetchChain(symbol, { fresh: req.query.vers === '1' });
+  const E = fo.expiries(r.data);
+  const exp = E.find((e) => e.date === String(req.query.exp || '')) || E.find((e) => e.calls.length || e.puts.length) || E[0] || null;
+  const sum = fo.summarize(r, symbol);
+  res.render('finnhub-options', { title: `Opties ${symbol} (Finnhub-proef)`, symbol, symbols: fh.SYMBOLS.filter((s) => !/\./.test(s)), r, E, exp, sum, fo });
+}));
+
 // Proef: welke cryptomunten FMP heeft (JSON, tijdelijk).
 router.get('/finnhub/fmp-crypto', wrap(async (req, res) => {
   const list = await fmp.request('cryptocurrency-list', {}, { ttl: 60 * 60 * 1000 });

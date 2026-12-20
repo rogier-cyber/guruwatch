@@ -252,6 +252,11 @@ async function probeFinnhubExtHours() {
   return job('finnhub-nabeurs', () => require('./finnhubExtHoursProbe').maybeRunExtHoursProbe());
 }
 
+// Proef: versheid Finnhub-optieketen (resultaat in probe_results 'finnhub-opties').
+async function probeFinnhubOptions(boot = false) {
+  return job('finnhub-opties', () => require('./finnhubOptionsProbe').maybeRunOptionsProbe({ boot }));
+}
+
 async function refreshSiteTexts() {
   return job('sitetexts', () => require('./siteTexts').refreshSiteTexts());
 }
@@ -307,6 +312,8 @@ function startScheduler() {
   setTimeout(probeBanks, 2 * min);
   setTimeout(probeFinnhubSymbols, 60 * 1000);
   setTimeout(probeFinnhubExtHours, 45 * 1000);
+  setTimeout(() => probeFinnhubOptions(true), 40 * 1000);
+  setInterval(() => probeFinnhubOptions(false), 30 * min);
   setInterval(refreshRadar, 60 * min);
   setTimeout(refreshMomentum, 10 * 1000);
   setInterval(refreshMomentum, 15 * min);
