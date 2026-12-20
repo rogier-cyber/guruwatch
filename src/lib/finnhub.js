@@ -75,6 +75,10 @@ function catalog(symbol) {
     { group: 'Koers', id: 'quote', title: 'Koers nu', dataset: 'Quote', path: 'quote', params: { symbol: s } },
     { group: 'Koers', id: 'candle', title: 'Dagkoersen (OHLC)', dataset: 'OHLC', path: 'stock/candle', params: { symbol: s, resolution: 'D', from: Math.floor(yearsAgo(30) / 1000), to: Math.floor(Date.now() / 1000) } },
     { group: 'Koers', id: 'split', title: 'Aandelensplitsingen', dataset: 'Splits', path: 'stock/split', params: { symbol: s, ...t30 } },
+    // Opties (alleen VS): bestaat /stock/option-chain nog in dit abonnement en hoe vertraagd is het?
+    ...(region === 'NA' && !ETFS.has(s) ? [
+      { group: 'Opties', id: 'optchain', title: 'Optieketen (VS)', dataset: 'Option chain', path: 'stock/option-chain', params: { symbol: s } },
+    ] : []),
     { group: 'Koers', id: 'ws', title: 'Live koersen (websocket)', dataset: 'Websockets (US only)', ws: true },
 
     // Extra (los te kopen)
