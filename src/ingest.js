@@ -257,6 +257,11 @@ async function probeFinnhubOptions(boot = false) {
   return job('finnhub-opties', () => require('./finnhubOptionsProbe').maybeRunOptionsProbe({ boot }));
 }
 
+// Proef: Cboe Europe-koersen (EODHD) tegenover Euronext (resultaat in probe_results).
+async function probeCboeCompare() {
+  return job('cboe-vergelijk', () => require('./cboeCompareProbe').maybeRun());
+}
+
 async function refreshSiteTexts() {
   return job('sitetexts', () => require('./siteTexts').refreshSiteTexts());
 }
@@ -314,6 +319,7 @@ function startScheduler() {
   setTimeout(probeFinnhubExtHours, 45 * 1000);
   setTimeout(() => probeFinnhubOptions(true), 40 * 1000);
   setInterval(() => probeFinnhubOptions(false), 30 * min);
+  setInterval(probeCboeCompare, 5 * min);
   setInterval(refreshRadar, 60 * min);
   setTimeout(refreshMomentum, 10 * 1000);
   setInterval(refreshMomentum, 15 * min);
