@@ -47,7 +47,10 @@ async function snapshot() {
   if (!config.eodhdKey) return { skipped: 'geen EODHD-sleutel' };
   if (typeof WebSocket === 'undefined') return { skipped: 'geen WebSocket in Node' };
   const at = Date.now();
-  const [q, t] = await Promise.all([listen('eu-quote', 20000), listen('eu', 20000)]);
+  // Na elkaar, niet tegelijk: EODHD telt symbolen over alle open verbindingen samen
+  // (tegelijk gaf 'Symbols limit reached' op één van beide).
+  const q = await listen('eu-quote', 20000);
+  const t = await listen('eu', 12000);
   // De quote-stream stuurt alleen bij een wijziging; neem daarom de laatst bekende quote mee
   // uit de vorige snapshot (met het tijdstip, zodat we de ouderdom kunnen meten).
   const prev = await db.one(`SELECT result FROM probe_results WHERE name = 'cboe-snapshot' AND ran_at > now() - interval '10 hours' ORDER BY ran_at DESC LIMIT 1`);
